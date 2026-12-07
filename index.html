@@ -146,7 +146,6 @@ input.saisie:focus,textarea:focus{border-color:var(--lessive);outline:none}
       <div class="choix" id="cats"></div>
       <label class="champ">Produits Provit déjà présents</label>
       <div class="choix" id="prods"></div>
-      <label class="champ" for="potentiel">Potentiel (cartons par mois)</label><input class="saisie" id="potentiel" type="number" min="0" inputmode="numeric">
       <label class="champ" for="obs">Observations</label><textarea id="obs" rows="3"></textarea>
     </div>
   </section>
@@ -164,7 +163,7 @@ input.saisie:focus,textarea:focus{border-color:var(--lessive);outline:none}
 var API_URL = 'https://script.google.com/macros/s/AKfycbzc-3C-mgjZCP0d97QsrQsk8ObZudlqoIWxwcjWoN-rjeH_q56VMsG_i0Pls2WKw6fG/exec';
 
 var TYPES = ['Alimentation générale','Supérette','Supermarché (GMS)','Droguerie / Quincaillerie','Grossiste','Demi-gros','Kiosque / Tabac','Cosmétique / Parfumerie','Autre'];
-var STATUTS = ['Prospect','Client actif','À revisiter','Refus','Fermé'];
+var STATUTS = ['Prospect','Client actif','Fermé'];
 var CLASSES = ['A','B','C'];
 var CATEGORIES = ['Eau de javel','Liquide vaisselle','Lessive','Dégraissant','Nettoyant sol','Vinaigre blanc','Désodorisant'];
 var COMMUNES = ['Alger Centre','Bab El Oued','Bab Ezzouar','Bachdjerrah','Baraki','Bir Mourad Raïs','Birkhadem','Birtouta','Bordj El Bahri','Bordj El Kiffan','Bouzaréah','Chéraga','Dar El Beïda','Draria','El Harrach','El Biar','Eucalyptus','Gué de Constantine','Hussein Dey','Kouba','Mohammadia','Ouled Fayet','Reghaïa','Rouïba','Saoula','Sidi Moussa','Staouéli','Zéralda'];
@@ -287,7 +286,7 @@ function lireFiche() {
     nom: $('nom').value.trim(), type: valeur('type'), gerant: $('gerant').value.trim(),
     tel: $('tel').value.trim(), wilaya: $('wilaya').value, commune: $('commune').value.trim(),
     adresse: $('adresse').value.trim(), cats: coches('cat'), prods: coches('prod'),
-    statut: valeur('statut') || 'Prospect', classe: valeur('classe'), potentiel: $('potentiel').value, obs: $('obs').value.trim()
+    statut: valeur('statut') || 'Prospect', classe: valeur('classe'), obs: $('obs').value.trim()
   };
 }
 function verifier() {
@@ -329,7 +328,7 @@ $('enregistrer').onclick = function () {
 };
 
 function viderFiche() {
-  ['nom','gerant','tel','commune','adresse','potentiel','obs'].forEach(function (id) { $(id).value = ''; });
+  ['nom','gerant','tel','commune','adresse','obs'].forEach(function (id) { $(id).value = ''; });
   initChoix();
   position = null; photoB64 = null; $('photo').value = '';
   $('apercu').style.display = 'none'; $('gps').innerHTML = '';
