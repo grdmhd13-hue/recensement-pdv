@@ -2,165 +2,268 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0a5cff">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102A43">
 <title>Recensement PDV Provit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <style>
-  :root{--bleu:#0a5cff;--vert:#00a05a;--rouge:#d4231c;--gris:#5b6472;--ligne:#e3e6eb;--fond:#f6f7f9}
-  *{box-sizing:border-box}
-  body{margin:0;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#11151c;background:#fff}
-  header{background:var(--bleu);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:2}
-  header h1{margin:0;font-size:18px}
-  header small{opacity:.85}
-  main{padding:16px;max-width:560px;margin:0 auto}
-  label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
-  label i{color:var(--rouge);font-style:normal}
-  input,select,textarea{width:100%;font-size:16px;padding:12px;border:1.5px solid var(--ligne);border-radius:10px;background:#fff}
-  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--bleu)}
-  .btn{display:block;width:100%;min-height:52px;border:0;border-radius:12px;font-size:17px;font-weight:700;color:#fff;background:var(--bleu);margin-top:14px;cursor:pointer}
-  .btn.vert{background:var(--vert)}.btn.gris{background:#fff;color:var(--bleu);border:1.5px solid var(--bleu)}
-  .btn:disabled{opacity:.5}
-  .bloc{border:1.5px solid var(--ligne);border-radius:12px;padding:12px;margin-top:8px;background:var(--fond)}
-  .ok{border-color:var(--vert);background:#effaf4}.ko{border-color:var(--rouge);background:#fdeceb}
-  .puces{display:flex;flex-wrap:wrap;gap:8px}
-  .puces label{margin:0;font-weight:500;display:flex;align-items:center;gap:6px;padding:8px 12px;border:1.5px solid var(--ligne);border-radius:99px;background:#fff}
-  .puces input{width:auto}
-  #apercu{max-width:100%;border-radius:10px;margin-top:8px;display:none}
-  .msg{margin-top:12px;font-weight:600}
-  .cache{display:none}
-  a{color:var(--bleu);font-weight:600}
-  .code{font-size:32px;letter-spacing:12px;text-align:center}
+/* Plan : fiche terrain lisible en plein soleil, à une main.
+   Encre #102A43 · Lessive #0B8F9C · Javel #EAF6F5 · Citron #F2C14E · Rouge #C8372D
+   Atkinson Hyperlegible (conçue pour la lisibilité). Une colonne, 4 étapes réelles,
+   barre d'enregistrement fixe en bas qui dit ce qui manque. */
+:root{--encre:#102A43;--lessive:#0B8F9C;--lessive-f:#086F79;--javel:#EAF6F5;--citron:#F2C14E;--rouge:#C8372D;--trait:#C9DCDD;--doux:#4A6175}
+*{box-sizing:border-box;margin:0}
+body{font:18px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif;color:var(--encre);background:var(--javel);-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--citron);outline-offset:2px}
+.cache{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* En-tête */
+header{background:var(--encre);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 18px 14px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+.marque{font-weight:700;font-size:19px;flex:1;line-height:1.15}
+.marque small{display:block;font-weight:400;font-size:14px;opacity:.75}
+.jour{background:rgba(255,255,255,.12);border-radius:12px;padding:6px 12px;text-align:center;line-height:1.1}
+.jour b{display:block;font-size:22px}.jour span{font-size:12px;opacity:.8}
+.quitter{background:none;border:0;color:#fff;opacity:.8;font-size:15px;padding:8px;text-decoration:underline}
+
+main{max-width:560px;margin:0 auto;padding:18px 16px 150px}
+
+/* Connexion */
+.connexion{min-height:70vh;display:flex;flex-direction:column;justify-content:center;gap:18px}
+.connexion h1{font-size:30px;line-height:1.1}
+.connexion p{color:var(--doux)}
+.cases{display:flex;gap:12px}
+.cases input{width:25%;height:76px;text-align:center;font-size:36px;font-weight:700;border:2px solid var(--trait);border-radius:14px;background:#fff}
+.cases input:focus{border-color:var(--lessive);outline:none}
+.erreur{color:var(--rouge);font-weight:700;min-height:1.4em}
+
+/* Étapes */
+.etape{background:#fff;border-radius:18px;padding:18px;margin-bottom:14px;border:2px solid transparent;transition:border-color .2s}
+.etape.faite{border-color:var(--lessive)}
+.etape h2{font-size:20px;display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.pastille{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--javel);color:var(--encre);font-size:17px}
+.faite .pastille{background:var(--lessive);color:#fff}
+.faite .pastille::before{content:"✓"}.faite .pastille span{display:none}
+.aide{color:var(--doux);font-size:15px;margin-top:-6px;margin-bottom:12px}
+
+.gros{width:100%;min-height:60px;border:0;border-radius:14px;font-weight:700;font-size:19px;background:var(--lessive);color:#fff;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}
+.gros:active{background:var(--lessive-f)}
+.gros.second{background:#fff;color:var(--lessive-f);border:2px solid var(--lessive)}
+.resultat{margin-top:12px;font-size:16px}
+.resultat a{color:var(--lessive-f);font-weight:700}
+.alerte{background:#FDF3DA;border-left:5px solid var(--citron);padding:10px 12px;border-radius:8px;margin-top:10px;font-size:16px}
+.alerte.ko{background:#FBE7E5;border-color:var(--rouge)}
+
+#apercu{width:100%;border-radius:12px;margin-top:12px;display:none;aspect-ratio:4/3;object-fit:cover}
+
+label.champ{display:block;font-weight:700;font-size:16px;margin:14px 0 6px}
+label.champ i{color:var(--rouge);font-style:normal}
+input.saisie,textarea{width:100%;min-height:54px;padding:12px 14px;border:2px solid var(--trait);border-radius:12px;background:#fff;font-size:18px}
+input.saisie:focus,textarea:focus{border-color:var(--lessive);outline:none}
+
+/* Choix tactiles */
+.choix{display:flex;flex-wrap:wrap;gap:8px}
+.choix label{cursor:pointer}
+.choix input{position:absolute;opacity:0;pointer-events:none}
+.choix span{display:inline-block;padding:11px 14px;border:2px solid var(--trait);border-radius:12px;background:#fff;font-size:16px}
+.choix input:checked+span{background:var(--encre);border-color:var(--encre);color:#fff}
+.choix input:focus-visible+span{outline:3px solid var(--citron)}
+.choix.abc span{min-width:64px;text-align:center;font-weight:700;font-size:19px}
+
+/* Barre d'enregistrement */
+.barre{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--trait);padding:12px 16px calc(12px + env(safe-area-inset-bottom));z-index:5}
+.barre .interne{max-width:560px;margin:0 auto}
+.manque{font-size:15px;color:var(--doux);margin-bottom:8px;min-height:1.3em}
+.manque.ok{color:var(--lessive-f);font-weight:700}
+.gros:disabled{background:#9DB3B5}
+
+.toast{position:fixed;left:16px;right:16px;bottom:120px;max-width:528px;margin:0 auto;background:var(--encre);color:#fff;padding:14px 16px;border-radius:14px;font-weight:700;transform:translateY(20px);opacity:0;transition:.25s;z-index:6}
+.toast.vue{transform:none;opacity:1}
+.toast.ko{background:var(--rouge)}
 </style>
 </head>
 <body>
+
 <header>
-  <div><h1>Recensement PDV</h1><small id="qui">Provit</small></div>
-  <button id="deco" class="cache" style="background:none;border:1px solid #fff;color:#fff;border-radius:8px;padding:6px 10px">Quitter</button>
+  <div class="marque">Recensement PDV<small id="qui">Provit</small></div>
+  <div class="jour cache" id="jour"><b id="nbJour">0</b><span>aujourd'hui</span></div>
+  <button class="quitter cache" id="deco" type="button">Quitter</button>
 </header>
 
 <main>
-  <!-- Écran 1 : code -->
-  <section id="ecranCode">
-    <h2>Connexion</h2>
-    <p>Entrez votre code personnel à 4 chiffres.</p>
-    <input id="code" class="code" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
-    <button id="valider" class="btn">Valider</button>
-    <p id="msgCode" class="msg"></p>
+  <!-- Connexion -->
+  <section id="ecranCode" class="connexion">
+    <h1>Bonjour,<br>entrez votre code</h1>
+    <p>Votre code personnel à 4 chiffres vous a été donné par votre responsable.</p>
+    <div class="cases" id="cases">
+      <input inputmode="numeric" maxlength="1" aria-label="Chiffre 1" autocomplete="off">
+      <input inputmode="numeric" maxlength="1" aria-label="Chiffre 2" autocomplete="off">
+      <input inputmode="numeric" maxlength="1" aria-label="Chiffre 3" autocomplete="off">
+      <input inputmode="numeric" maxlength="1" aria-label="Chiffre 4" autocomplete="off">
+    </div>
+    <p class="erreur" id="msgCode" role="alert"></p>
+    <button class="gros" id="valider" type="button">Se connecter</button>
   </section>
 
-  <!-- Écran 2 : fiche -->
+  <!-- Fiche -->
   <section id="ecranFiche" class="cache">
-    <h2>Nouveau point de vente</h2>
+    <div class="etape" id="eGps">
+      <h2><span class="pastille"><span>1</span></span>Position du magasin</h2>
+      <p class="aide">Tenez-vous devant la porte du magasin.</p>
+      <button class="gros" id="btnGps" type="button">📍 Prendre la position</button>
+      <div class="resultat" id="gps" aria-live="polite"></div>
+    </div>
 
-    <label>Position du magasin <i>*</i></label>
-    <button id="btnGps" class="btn vert" type="button">📍 Enregistrer la position (devant le magasin)</button>
-    <div id="gps" class="bloc">Position : non enregistrée</div>
+    <div class="etape" id="ePhoto">
+      <h2><span class="pastille"><span>2</span></span>Photo de la façade</h2>
+      <label class="gros second" for="photo">📷 Photographier la façade</label>
+      <input id="photo" type="file" accept="image/*" capture="environment" class="cache">
+      <img id="apercu" alt="Photo de la façade">
+    </div>
 
-    <label>Photo de la façade <i>*</i></label>
-    <input id="photo" type="file" accept="image/*" capture="environment">
-    <img id="apercu" alt="Aperçu de la façade">
+    <div class="etape" id="eMag">
+      <h2><span class="pastille"><span>3</span></span>Le magasin</h2>
+      <label class="champ" for="nom">Nom du magasin <i>*</i></label><input class="saisie" id="nom" autocomplete="off">
+      <label class="champ">Type <i>*</i></label>
+      <div class="choix" id="types"></div>
+      <label class="champ" for="commune">Commune <i>*</i></label><input class="saisie" id="commune" list="communes" autocomplete="off">
+      <datalist id="communes"></datalist>
+      <label class="champ" for="adresse">Adresse ou repère</label><input class="saisie" id="adresse" autocomplete="off">
+      <label class="champ" for="gerant">Nom du gérant</label><input class="saisie" id="gerant" autocomplete="off">
+      <label class="champ" for="tel">Téléphone</label><input class="saisie" id="tel" type="tel" inputmode="tel" autocomplete="off">
+      <input type="hidden" id="wilaya" value="Alger">
+    </div>
 
-    <label for="nom">Nom du PDV (enseigne) <i>*</i></label><input id="nom">
-    <label for="type">Type de PDV <i>*</i></label>
-    <select id="type"><option value="">— Choisir —</option><option>Alimentation générale</option><option>Supérette</option><option>Superette / Supermarché (GMS)</option><option>Droguerie / Quincaillerie</option><option>Grossiste</option><option>Demi-gros</option><option>Kiosque / Bureau de tabac</option><option>Cosmétique / Parfumerie</option><option>Autre</option></select>
-    <label for="gerant">Nom du gérant</label><input id="gerant">
-    <label for="tel">Téléphone</label><input id="tel" type="tel" inputmode="tel">
-    <label for="wilaya">Wilaya</label><input id="wilaya" value="Alger">
-    <label for="commune">Commune <i>*</i></label><input id="commune" list="communes">
-    <datalist id="communes"></datalist>
-    <label for="adresse">Adresse / repère</label><input id="adresse">
-
-    <label>Catégories détergents vendues</label><div class="puces" id="cats"></div>
-    <label>Produits Provit présents</label><div class="puces" id="prods"></div>
-
-    <label for="statut">Statut</label>
-    <select id="statut"><option>Prospect</option><option>Client actif</option><option>À revisiter</option><option>Refus</option><option>Fermé</option></select>
-    <label for="classe">Classe de potentiel</label>
-    <select id="classe"><option value="">—</option><option>A</option><option>B</option><option>C</option></select>
-    <label for="potentiel">Potentiel (cartons / mois)</label><input id="potentiel" type="number" min="0" inputmode="numeric">
-    <label for="obs">Observations</label><textarea id="obs" rows="3"></textarea>
-
-    <button id="enregistrer" class="btn">Enregistrer le PDV</button>
-    <p id="msg" class="msg"></p>
-    <p id="compteur" style="color:var(--gris)"></p>
+    <div class="etape" id="eCom">
+      <h2><span class="pastille"><span>4</span></span>Le commerce</h2>
+      <label class="champ">Statut</label>
+      <div class="choix" id="statuts"></div>
+      <label class="champ">Classe de potentiel</label>
+      <div class="choix abc" id="classes"></div>
+      <label class="champ">Détergents vendus</label>
+      <div class="choix" id="cats"></div>
+      <label class="champ">Produits Provit déjà présents</label>
+      <div class="choix" id="prods"></div>
+      <label class="champ" for="potentiel">Potentiel (cartons par mois)</label><input class="saisie" id="potentiel" type="number" min="0" inputmode="numeric">
+      <label class="champ" for="obs">Observations</label><textarea id="obs" rows="3"></textarea>
+    </div>
   </section>
 </main>
 
+<div class="barre cache" id="barre">
+  <div class="interne">
+    <p class="manque" id="manque"></p>
+    <button class="gros" id="enregistrer" type="button">Enregistrer le PDV</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
 <script>
-// Lien de l'application Web Apps Script (serveur)
 var API_URL = 'https://script.google.com/macros/s/AKfycbzc-3C-mgjZCP0d97QsrQsk8ObZudlqoIWxwcjWoN-rjeH_q56VMsG_i0Pls2WKw6fG/exec';
 
+var TYPES = ['Alimentation générale','Supérette','Supermarché (GMS)','Droguerie / Quincaillerie','Grossiste','Demi-gros','Kiosque / Tabac','Cosmétique / Parfumerie','Autre'];
+var STATUTS = ['Prospect','Client actif','À revisiter','Refus','Fermé'];
+var CLASSES = ['A','B','C'];
 var CATEGORIES = ['Eau de javel','Liquide vaisselle','Lessive','Dégraissant','Nettoyant sol','Vinaigre blanc','Désodorisant'];
 var COMMUNES = ['Alger Centre','Bab El Oued','Bab Ezzouar','Bachdjerrah','Baraki','Bir Mourad Raïs','Birkhadem','Birtouta','Bordj El Bahri','Bordj El Kiffan','Bouzaréah','Chéraga','Dar El Beïda','Draria','El Harrach','El Biar','Eucalyptus','Gué de Constantine','Hussein Dey','Kouba','Mohammadia','Ouled Fayet','Reghaïa','Rouïba','Saoula','Sidi Moussa','Staouéli','Zéralda'];
+
 var $ = function (id) { return document.getElementById(id); };
 var position = null, photoB64 = null, session = null;
 
-function puces(id, nomGroupe) {
-  $(id).innerHTML = CATEGORIES.map(function (c) {
-    return '<label><input type="checkbox" name="' + nomGroupe + '" value="' + c + '"> ' + c + '</label>';
+function choix(id, valeurs, nom, multiple, defaut) {
+  $(id).innerHTML = valeurs.map(function (v) {
+    return '<label><input type="' + (multiple ? 'checkbox' : 'radio') + '" name="' + nom + '" value="' + v + '"' +
+      (v === defaut ? ' checked' : '') + '><span>' + v + '</span></label>';
   }).join('');
 }
-puces('cats', 'cat'); puces('prods', 'prod');
+function initChoix() {
+  choix('types', TYPES, 'type', false);
+  choix('statuts', STATUTS, 'statut', false, 'Prospect');
+  choix('classes', CLASSES, 'classe', false);
+  choix('cats', CATEGORIES, 'cat', true);
+  choix('prods', CATEGORIES, 'prod', true);
+}
+initChoix();
 $('communes').innerHTML = COMMUNES.map(function (c) { return '<option>' + c + '</option>'; }).join('');
+
+function valeur(nom) { var i = document.querySelector('input[name="' + nom + '"]:checked'); return i ? i.value : ''; }
+function coches(nom) { return Array.prototype.map.call(document.querySelectorAll('input[name="' + nom + '"]:checked'), function (i) { return i.value; }); }
 
 function appel(donnees) {
   return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(donnees) })
     .then(function (r) { return r.json(); });
 }
 
+var minuterie;
+function toast(texte, ko) {
+  var t = $('toast'); t.textContent = texte; t.className = 'toast vue' + (ko ? ' ko' : '');
+  clearTimeout(minuterie); minuterie = setTimeout(function () { t.className = 'toast'; }, 3500);
+}
+
+/* ---- Connexion ---- */
+var cases = document.querySelectorAll('#cases input');
+cases.forEach(function (c, i) {
+  c.addEventListener('input', function () {
+    c.value = c.value.replace(/[^0-9]/g, '').slice(-1);
+    if (c.value && i < 3) cases[i + 1].focus();
+    if (i === 3 && c.value) $('valider').click();
+  });
+  c.addEventListener('keydown', function (e) { if (e.key === 'Backspace' && !c.value && i > 0) cases[i - 1].focus(); });
+});
+function codeSaisi() { return Array.prototype.map.call(cases, function (c) { return c.value; }).join(''); }
+
+$('valider').onclick = function () {
+  var code = codeSaisi();
+  if (code.length !== 4) { $('msgCode').textContent = 'Entrez les 4 chiffres de votre code.'; return; }
+  $('valider').disabled = true; $('msgCode').textContent = ''; $('valider').textContent = 'Vérification…';
+  appel({ action: 'connexion', code: code }).then(function (r) {
+    if (r.ok) { session = { code: code, nom: r.nom }; localStorage.setItem('session', JSON.stringify(session)); afficher(true); }
+    else { $('msgCode').textContent = 'Code incorrect ou désactivé. Vérifiez auprès de votre responsable.'; cases.forEach(function (c) { c.value = ''; }); cases[0].focus(); }
+  }).catch(function () { $('msgCode').textContent = 'Pas de connexion internet. Vérifiez le réseau et réessayez.'; })
+    .finally(function () { $('valider').disabled = false; $('valider').textContent = 'Se connecter'; });
+};
+
+$('deco').onclick = function () {
+  localStorage.removeItem('session'); session = null;
+  cases.forEach(function (c) { c.value = ''; }); afficher(false);
+};
+
 function afficher(connecte) {
   $('ecranCode').classList.toggle('cache', connecte);
   $('ecranFiche').classList.toggle('cache', !connecte);
+  $('barre').classList.toggle('cache', !connecte);
   $('deco').classList.toggle('cache', !connecte);
+  $('jour').classList.toggle('cache', !connecte);
   $('qui').textContent = connecte ? session.nom : 'Provit';
-  majCompteur();
+  if (connecte) { majCompteur(); verifier(); } else { cases[0].focus(); }
 }
 
-function majCompteur() {
-  if (!session) return;
-  var jour = new Date().toLocaleDateString('fr-FR');
-  var n = Number(localStorage.getItem('pdv_' + jour) || 0);
-  $('compteur').textContent = 'PDV enregistrés aujourd’hui sur ce téléphone : ' + n;
-}
+function cleJour() { return 'pdv_' + new Date().toLocaleDateString('fr-FR'); }
+function majCompteur() { $('nbJour').textContent = Number(localStorage.getItem(cleJour()) || 0); }
 
-// Connexion
-$('valider').onclick = function () {
-  var code = $('code').value.trim();
-  if (!/^\d{4}$/.test(code)) { $('msgCode').textContent = 'Le code doit contenir 4 chiffres.'; return; }
-  $('valider').disabled = true; $('msgCode').textContent = 'Vérification…';
-  appel({ action: 'connexion', code: code }).then(function (r) {
-    if (r.ok) {
-      session = { code: code, nom: r.nom };
-      localStorage.setItem('session', JSON.stringify(session));
-      $('msgCode').textContent = ''; afficher(true);
-    } else { $('msgCode').textContent = r.message || 'Code refusé.'; }
-  }).catch(function () { $('msgCode').textContent = 'Pas de connexion internet. Réessayez.'; })
-    .finally(function () { $('valider').disabled = false; });
-};
-$('deco').onclick = function () { localStorage.removeItem('session'); session = null; $('code').value = ''; afficher(false); };
-try { session = JSON.parse(localStorage.getItem('session')); } catch (e) {}
-afficher(!!session);
-
-// GPS
+/* ---- GPS ---- */
 $('btnGps').onclick = function () {
-  var bloc = $('gps');
-  if (!navigator.geolocation) { bloc.className = 'bloc ko'; bloc.textContent = 'Ce téléphone ne donne pas la position.'; return; }
-  bloc.className = 'bloc'; bloc.textContent = 'Recherche de la position… restez devant le magasin.';
+  var r = $('gps');
+  if (!navigator.geolocation) { r.innerHTML = '<div class="alerte ko">Ce téléphone ne donne pas la position.</div>'; return; }
+  $('btnGps').textContent = 'Recherche de la position…'; $('btnGps').disabled = true;
   navigator.geolocation.getCurrentPosition(function (p) {
     position = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), precision: Math.round(p.coords.accuracy) };
-    bloc.className = 'bloc ok';
-    bloc.innerHTML = '✅ Position enregistrée : ' + position.lat + ', ' + position.lng +
-      '<br>Précision : ± ' + position.precision + ' m' +
-      (position.precision > 50 ? '<br><b>Précision faible : réessayez à l’extérieur.</b>' : '') +
-      '<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + position.lat + ',' + position.lng + '">Vérifier sur Google Maps</a>';
+    r.innerHTML = 'Position prise à ± ' + position.precision + ' m. ' +
+      '<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + position.lat + ',' + position.lng + '">Vérifier sur Google Maps</a>' +
+      (position.precision > 50 ? '<div class="alerte">Précision faible. Sortez du véhicule et reprenez la position.</div>' : '');
+    $('btnGps').textContent = '📍 Reprendre la position'; $('btnGps').disabled = false;
+    $('btnGps').classList.add('second'); verifier();
   }, function (e) {
-    bloc.className = 'bloc ko';
-    bloc.textContent = e.code === 1 ? 'Localisation refusée : autorisez la position pour ce site dans Chrome.' :
-      e.code === 2 ? 'Position indisponible : activez la localisation du téléphone.' : 'Délai dépassé : réessayez.';
+    var t = e.code === 1 ? 'Localisation refusée. Dans Chrome, autorisez la position pour ce site, puis réessayez.' :
+      e.code === 2 ? 'Position indisponible. Activez la localisation du téléphone.' : 'La position a mis trop de temps. Réessayez.';
+    r.innerHTML = '<div class="alerte ko">' + t + '</div>';
+    $('btnGps').textContent = '📍 Prendre la position'; $('btnGps').disabled = false;
   }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
 };
 
-// Photo (réduite avant envoi)
+/* ---- Photo (réduite à 1280 px avant envoi) ---- */
 $('photo').onchange = function () {
   var f = this.files[0]; if (!f) return;
   var img = new Image(), url = URL.createObjectURL(f);
@@ -172,56 +275,71 @@ $('photo').onchange = function () {
     var data = c.toDataURL('image/jpeg', 0.75);
     photoB64 = data.split(',')[1];
     $('apercu').src = data; $('apercu').style.display = 'block';
-    URL.revokeObjectURL(url);
+    document.querySelector('label[for=photo]').textContent = '📷 Reprendre la photo';
+    URL.revokeObjectURL(url); verifier();
   };
   img.src = url;
 };
 
-function coches(nom) {
-  return Array.prototype.map.call(document.querySelectorAll('input[name=' + nom + ']:checked'), function (i) { return i.value; });
-}
-
-// Enregistrement
-$('enregistrer').onclick = function () {
-  var msg = $('msg');
-  var fiche = {
-    nom: $('nom').value.trim(), type: $('type').value, gerant: $('gerant').value.trim(),
-    tel: $('tel').value.trim(), wilaya: $('wilaya').value.trim(), commune: $('commune').value.trim(),
+/* ---- Ce qui manque ---- */
+function lireFiche() {
+  return {
+    nom: $('nom').value.trim(), type: valeur('type'), gerant: $('gerant').value.trim(),
+    tel: $('tel').value.trim(), wilaya: $('wilaya').value, commune: $('commune').value.trim(),
     adresse: $('adresse').value.trim(), cats: coches('cat'), prods: coches('prod'),
-    statut: $('statut').value, classe: $('classe').value, potentiel: $('potentiel').value, obs: $('obs').value.trim()
+    statut: valeur('statut') || 'Prospect', classe: valeur('classe'), potentiel: $('potentiel').value, obs: $('obs').value.trim()
   };
-  var manque = [];
-  if (!position) manque.push('position GPS');
-  if (!photoB64) manque.push('photo');
-  if (!fiche.nom) manque.push('nom du PDV');
-  if (!fiche.type) manque.push('type');
-  if (!fiche.commune) manque.push('commune');
-  if (manque.length) { msg.style.color = 'var(--rouge)'; msg.textContent = 'À compléter : ' + manque.join(', ') + '.'; return; }
-  fiche.lat = position.lat; fiche.lng = position.lng; fiche.precision = position.precision;
+}
+function verifier() {
+  var f = lireFiche(), manque = [];
+  if (!position) manque.push('la position');
+  if (!photoB64) manque.push('la photo');
+  if (!f.nom) manque.push('le nom');
+  if (!f.type) manque.push('le type');
+  if (!f.commune) manque.push('la commune');
+  $('eGps').classList.toggle('faite', !!position);
+  $('ePhoto').classList.toggle('faite', !!photoB64);
+  $('eMag').classList.toggle('faite', !!(f.nom && f.type && f.commune));
+  $('eCom').classList.toggle('faite', !!(f.classe || f.cats.length));
+  var m = $('manque');
+  if (manque.length) { m.className = 'manque'; m.textContent = 'Il manque ' + manque.join(', ') + '.'; }
+  else { m.className = 'manque ok'; m.textContent = 'Fiche complète, prête à enregistrer.'; }
+  return manque;
+}
+$('ecranFiche').addEventListener('input', verifier);
+$('ecranFiche').addEventListener('change', verifier);
 
-  $('enregistrer').disabled = true; msg.style.color = ''; msg.textContent = 'Envoi en cours…';
+/* ---- Enregistrement ---- */
+$('enregistrer').onclick = function () {
+  var manque = verifier();
+  if (manque.length) { toast('Complétez d’abord : ' + manque.join(', ') + '.', true); return; }
+  var fiche = lireFiche();
+  fiche.lat = position.lat; fiche.lng = position.lng; fiche.precision = position.precision;
+  var b = $('enregistrer'); b.disabled = true; b.textContent = 'Enregistrement…';
   appel({ action: 'enregistrer', code: session.code, fiche: fiche, photo: photoB64 }).then(function (r) {
     if (r.ok) {
-      msg.style.color = 'var(--vert)'; msg.textContent = '✅ PDV « ' + fiche.nom + ' » enregistré.';
-      var jour = new Date().toLocaleDateString('fr-FR');
-      localStorage.setItem('pdv_' + jour, Number(localStorage.getItem('pdv_' + jour) || 0) + 1);
-      majCompteur(); viderFiche();
+      localStorage.setItem(cleJour(), Number(localStorage.getItem(cleJour()) || 0) + 1);
+      majCompteur(); toast('PDV « ' + fiche.nom + ' » enregistré.'); viderFiche();
     } else if (r.erreur === 'CODE') {
-      alert('Votre code n’est plus valide. Contactez votre responsable.'); $('deco').onclick();
-    } else { msg.style.color = 'var(--rouge)'; msg.textContent = r.message || 'Échec de l’envoi.'; }
+      toast('Votre code n’est plus actif. Contactez votre responsable.', true); $('deco').onclick();
+    } else { toast(r.message || 'Le PDV n’a pas été enregistré. Réessayez.', true); }
   }).catch(function () {
-    msg.style.color = 'var(--rouge)'; msg.textContent = 'Pas de connexion internet : la fiche n’est pas envoyée. Réessayez.';
-  }).finally(function () { $('enregistrer').disabled = false; });
+    toast('Pas de connexion internet : le PDV n’est pas enregistré. Réessayez avec du réseau.', true);
+  }).finally(function () { b.disabled = false; b.textContent = 'Enregistrer le PDV'; });
 };
 
 function viderFiche() {
   ['nom','gerant','tel','commune','adresse','potentiel','obs'].forEach(function (id) { $(id).value = ''; });
-  $('type').value = ''; $('statut').value = 'Prospect'; $('classe').value = '';
-  document.querySelectorAll('.puces input').forEach(function (i) { i.checked = false; });
+  initChoix();
   position = null; photoB64 = null; $('photo').value = '';
-  $('apercu').style.display = 'none'; $('gps').className = 'bloc'; $('gps').textContent = 'Position : non enregistrée';
-  window.scrollTo(0, 0);
+  $('apercu').style.display = 'none'; $('gps').innerHTML = '';
+  $('btnGps').textContent = '📍 Prendre la position'; $('btnGps').classList.remove('second');
+  document.querySelector('label[for=photo]').textContent = '📷 Photographier la façade';
+  verifier(); window.scrollTo(0, 0);
 }
+
+try { session = JSON.parse(localStorage.getItem('session')); } catch (e) {}
+afficher(!!session);
 </script>
 </body>
 </html>
