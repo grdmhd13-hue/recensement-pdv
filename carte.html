@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102A43">
+<title>Carte des PDV — Provit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--encre:#102A43;--lessive:#0B8F9C;--lessive-f:#086F79;--javel:#EAF6F5;--citron:#F2C14E;--rouge:#C8372D;--trait:#C9DCDD;--doux:#4A6175}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:16px/1.4 "Atkinson Hyperlegible",system-ui,sans-serif;color:var(--encre);background:var(--javel)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--citron);outline-offset:2px}
+.cache{display:none!important}
+
+header{background:var(--encre);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{font-size:19px;flex:1;min-width:160px}
+header h1 small{display:block;font-weight:400;font-size:13px;opacity:.75}
+.chiffres{display:flex;gap:8px}
+.chiffre{background:rgba(255,255,255,.12);border-radius:10px;padding:5px 12px;text-align:center;line-height:1.1}
+.chiffre b{display:block;font-size:20px}.chiffre span{font-size:12px;opacity:.8}
+.lien{background:none;border:0;color:#fff;text-decoration:underline;opacity:.85;cursor:pointer}
+
+.filtres{display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px;background:#fff;border-bottom:1px solid var(--trait);align-items:center}
+.filtres select{min-height:42px;padding:6px 10px;border:2px solid var(--trait);border-radius:10px;background:#fff;max-width:100%}
+.legende{display:flex;gap:12px;flex-wrap:wrap;margin-left:auto;font-size:14px}
+.legende span{display:flex;align-items:center;gap:6px}
+.point{width:12px;height:12px;border-radius:50%;display:inline-block;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+
+#carte{height:calc(100vh - 128px);min-height:360px}
+@media(max-width:700px){#carte{height:calc(100vh - 190px)}.legende{margin-left:0}}
+
+.fiche h3{font-size:17px;margin-bottom:4px}
+.fiche p{margin:2px 0;font-size:14px}
+.fiche .actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.fiche a{background:var(--lessive);color:#fff!important;text-decoration:none;padding:6px 10px;border-radius:8px;font-weight:700;font-size:14px}
+.fiche a.second{background:#fff;color:var(--lessive-f)!important;border:2px solid var(--lessive)}
+
+.connexion{max-width:420px;margin:12vh auto 0;padding:0 18px;display:flex;flex-direction:column;gap:16px}
+.connexion h2{font-size:28px;line-height:1.1}
+.connexion p{color:var(--doux)}
+.connexion input{height:64px;text-align:center;font-size:30px;letter-spacing:10px;border:2px solid var(--trait);border-radius:14px;background:#fff}
+.gros{min-height:56px;border:0;border-radius:14px;font-weight:700;font-size:18px;background:var(--lessive);color:#fff;cursor:pointer}
+.erreur{color:var(--rouge);font-weight:700;min-height:1.4em}
+.etat{position:absolute;z-index:500;left:50%;top:12px;transform:translateX(-50%);background:var(--encre);color:#fff;padding:8px 14px;border-radius:10px;font-size:14px}
+.vide{position:absolute;z-index:500;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;padding:16px 20px;border-radius:14px;box-shadow:0 2px 12px rgba(16,42,67,.2);text-align:center}
+</style>
+</head>
+<body>
+
+<section id="ecranCode" class="connexion">
+  <h2>Carte des points de vente</h2>
+  <p>Réservée au responsable. Entrez le code administrateur à 6 chiffres.</p>
+  <input id="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="Code administrateur">
+  <p class="erreur" id="msgCode" role="alert"></p>
+  <button class="gros" id="valider" type="button">Ouvrir la carte</button>
+</section>
+
+<div id="ecranCarte" class="cache">
+  <header>
+    <h1>Carte des PDV<small id="maj">Chargement…</small></h1>
+    <div class="chiffres">
+      <div class="chiffre"><b id="nAff">0</b><span>affichés</span></div>
+      <div class="chiffre"><b id="nAuj">0</b><span>aujourd'hui</span></div>
+      <div class="chiffre"><b id="nTot">0</b><span>au total</span></div>
+    </div>
+    <button class="lien" id="actualiser" type="button">Actualiser</button>
+    <button class="lien" id="deco" type="button">Quitter</button>
+  </header>
+  <div class="filtres">
+    <select id="fPrev" aria-label="Prévendeur"></select>
+    <select id="fCom" aria-label="Commune"></select>
+    <select id="fStat" aria-label="Statut"></select>
+    <select id="fPer" aria-label="Période">
+      <option value="tout">Toute la période</option>
+      <option value="jour">Aujourd'hui</option>
+      <option value="7">7 derniers jours</option>
+      <option value="30">30 derniers jours</option>
+    </select>
+    <div class="legende" id="legende"></div>
+  </div>
+  <div style="position:relative">
+    <div id="carte"></div>
+    <div class="etat cache" id="etat"></div>
+    <div class="vide cache" id="vide">Aucun PDV pour ces filtres.</div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+var API_URL = 'https://script.google.com/macros/s/AKfycbzc-3C-mgjZCP0d97QsrQsk8ObZudlqoIWxwcjWoN-rjeH_q56VMsG_i0Pls2WKw6fG/exec';
+var COULEURS = { 'Client actif': '#1E9E5A', 'Prospect': '#0B6FD6', 'À revisiter': '#E8A317', 'Refus': '#C8372D', 'Fermé': '#6B7A88' };
+var $ = function (id) { return document.getElementById(id); };
+var code = null, tous = [], carte = null, calque = null, premiere = true;
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function appel(d) {
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(d) }).then(function (r) { return r.json(); });
+}
+
+$('legende').innerHTML = Object.keys(COULEURS).map(function (k) {
+  return '<span><i class="point" style="background:' + COULEURS[k] + '"></i>' + k + '</span>';
+}).join('');
+
+/* Connexion */
+$('valider').onclick = function () {
+  var c = $('code').value.trim();
+  if (!/^\d{6}$/.test(c)) { $('msgCode').textContent = 'Le code administrateur contient 6 chiffres.'; return; }
+  $('valider').disabled = true; $('valider').textContent = 'Vérification…';
+  appel({ action: 'carte', code: c }).then(function (r) {
+    if (r.ok) { code = c; try { localStorage.setItem('codeAdmin', c); } catch (e) {} ouvrir(r.pdv); }
+    else { $('msgCode').textContent = 'Code administrateur incorrect.'; }
+  }).catch(function () { $('msgCode').textContent = 'Pas de connexion internet. Réessayez.'; })
+    .finally(function () { $('valider').disabled = false; $('valider').textContent = 'Ouvrir la carte'; });
+};
+$('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('valider').click(); });
+$('deco').onclick = function () { try { localStorage.removeItem('codeAdmin'); } catch (e) {} location.reload(); };
+
+function ouvrir(pdv) {
+  $('ecranCode').classList.add('cache'); $('ecranCarte').classList.remove('cache');
+  if (!carte) {
+    carte = L.map('carte').setView([36.72, 3.08], 11);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(carte);
+    calque = L.layerGroup().addTo(carte);
+  }
+  recevoir(pdv);
+}
+
+function recevoir(pdv) {
+  tous = pdv || [];
+  remplirFiltre('fPrev', 'Tous les prévendeurs', tous.map(function (p) { return p.prev; }));
+  remplirFiltre('fCom', 'Toutes les communes', tous.map(function (p) { return p.commune; }));
+  remplirFiltre('fStat', 'Tous les statuts', tous.map(function (p) { return p.statut; }));
+  $('maj').textContent = 'Mise à jour à ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  $('nTot').textContent = tous.length;
+  var auj = new Date().toDateString();
+  $('nAuj').textContent = tous.filter(function (p) { return new Date(p.date).toDateString() === auj; }).length;
+  dessiner();
+}
+
+function remplirFiltre(id, tousLabel, valeurs) {
+  var sel = $(id), avant = sel.value;
+  var uniques = valeurs.filter(function (v, i, a) { return v && a.indexOf(v) === i; }).sort();
+  sel.innerHTML = '<option value="">' + tousLabel + '</option>' + uniques.map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('');
+  if (uniques.indexOf(avant) >= 0) sel.value = avant;
+}
+
+function filtres() {
+  var p = $('fPrev').value, c = $('fCom').value, s = $('fStat').value, per = $('fPer').value;
+  var limite = per === 'tout' ? 0 : per === 'jour' ? new Date(new Date().toDateString()).getTime() : Date.now() - Number(per) * 86400000;
+  return tous.filter(function (x) {
+    return (!p || x.prev === p) && (!c || x.commune === c) && (!s || x.statut === s) && (!limite || x.date >= limite);
+  });
+}
+
+function dessiner() {
+  calque.clearLayers();
+  var liste = filtres(), bornes = [];
+  liste.forEach(function (x) {
+    var m = L.circleMarker([x.lat, x.lng], { radius: 8, weight: 2, color: '#fff', fillColor: COULEURS[x.statut] || '#0B6FD6', fillOpacity: 0.95 });
+    var maps = 'https://www.google.com/maps/search/?api=1&query=' + x.lat + ',' + x.lng;
+    var tel = x.tel ? String(x.tel).replace(/[^0-9+]/g, '') : '';
+    m.bindPopup('<div class="fiche"><h3>' + esc(x.nom) + '</h3>' +
+      '<p>' + esc(x.type) + ' · ' + esc(x.commune) + (x.classe ? ' · Classe ' + esc(x.classe) : '') + '</p>' +
+      '<p>Statut : <b>' + esc(x.statut) + '</b></p>' +
+      (x.gerant ? '<p>Gérant : ' + esc(x.gerant) + '</p>' : '') +
+      (tel ? '<p>Téléphone : ' + esc(tel) + '</p>' : '') +
+      (x.adresse ? '<p>' + esc(x.adresse) + '</p>' : '') +
+      '<p style="color:#4A6175">Recensé par ' + esc(x.prev) + ' le ' + new Date(x.date).toLocaleDateString('fr-FR') + '</p>' +
+      '<div class="actions"><a target="_blank" rel="noopener" href="' + maps + '">Google Maps</a>' +
+      (/^https:\/\//.test(x.photo || '') ? '<a class="second" target="_blank" rel="noopener" href="' + esc(x.photo) + '">Photo</a>' : '') +
+      (tel ? '<a class="second" href="tel:' + tel + '">Appeler</a>' : '') + '</div></div>');
+    m.addTo(calque); bornes.push([x.lat, x.lng]);
+  });
+  $('nAff').textContent = liste.length;
+  $('vide').classList.toggle('cache', liste.length > 0);
+  if (bornes.length && premiere) { carte.fitBounds(bornes, { padding: [40, 40], maxZoom: 16 }); premiere = false; }
+}
+['fPrev', 'fCom', 'fStat', 'fPer'].forEach(function (id) {
+  $(id).addEventListener('change', function () {
+    dessiner();
+    var b = filtres().map(function (x) { return [x.lat, x.lng]; });
+    if (b.length) carte.fitBounds(b, { padding: [40, 40], maxZoom: 16 });
+  });
+});
+
+function actualiser() {
+  if (!code) return;
+  $('etat').textContent = 'Actualisation…'; $('etat').classList.remove('cache');
+  appel({ action: 'carte', code: code }).then(function (r) {
+    if (r.ok) recevoir(r.pdv); else $('deco').onclick();
+  }).catch(function () {}).finally(function () { $('etat').classList.add('cache'); });
+}
+$('actualiser').onclick = actualiser;
+setInterval(actualiser, 5 * 60 * 1000);
+
+try { var c0 = localStorage.getItem('codeAdmin'); if (c0) { $('code').value = c0; $('valider').click(); } } catch (e) {}
+</script>
+</body>
+</html>
