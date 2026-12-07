@@ -48,6 +48,26 @@ header h1 small{display:block;font-weight:400;font-size:13px;opacity:.75}
 .erreur{color:var(--rouge);font-weight:700;min-height:1.4em}
 .etat{position:absolute;z-index:500;left:50%;top:12px;transform:translateX(-50%);background:var(--encre);color:#fff;padding:8px 14px;border-radius:10px;font-size:14px}
 .vide{position:absolute;z-index:500;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;padding:16px 20px;border-radius:14px;box-shadow:0 2px 12px rgba(16,42,67,.2);text-align:center}
+
+.panneau{position:fixed;inset:0;z-index:1000;background:rgba(16,42,67,.45);display:flex;justify-content:flex-end}
+.panneau .feuille{background:#fff;width:min(560px,100%);height:100%;overflow:auto;padding:20px 18px 40px}
+.panneau h2{font-size:24px;display:flex;align-items:center;gap:10px}
+.panneau h2 button{margin-left:auto}
+.ajout{display:flex;gap:8px;margin:16px 0 8px}
+.ajout input{flex:1;min-width:0;min-height:48px;padding:10px 12px;border:2px solid var(--trait);border-radius:12px;font-size:17px}
+.ajout button,.petit{min-height:48px;border:0;border-radius:12px;background:var(--lessive);color:#fff;font-weight:700;padding:0 16px;cursor:pointer}
+.info{min-height:1.4em;font-weight:700;margin:6px 0 12px}
+.info.ok{color:var(--lessive-f)}.info.ko{color:var(--rouge)}
+.prev{border:2px solid var(--trait);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.prev.off{opacity:.6;background:#f3f5f7}
+.prev .ligne1{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.prev b{font-size:18px}
+.code{font-size:20px;font-weight:700;letter-spacing:3px;background:var(--javel);padding:2px 10px;border-radius:8px}
+.statutp{font-size:14px}
+.prev .boutons{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.prev .boutons button{min-height:40px;border-radius:10px;border:2px solid var(--lessive);background:#fff;color:var(--lessive-f);font-weight:700;padding:0 12px;cursor:pointer}
+.prev .boutons button.rouge{border-color:var(--rouge);color:var(--rouge)}
+.fermer{font-size:15px;font-weight:700;background:none;border:2px solid var(--trait);border-radius:10px;padding:6px 12px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -68,6 +88,7 @@ header h1 small{display:block;font-weight:400;font-size:13px;opacity:.75}
       <div class="chiffre"><b id="nAuj">0</b><span>aujourd'hui</span></div>
       <div class="chiffre"><b id="nTot">0</b><span>au total</span></div>
     </div>
+    <button class="lien" id="btnEquipe" type="button">Équipe</button>
     <button class="lien" id="actualiser" type="button">Actualiser</button>
     <button class="lien" id="deco" type="button">Quitter</button>
   </header>
@@ -87,6 +108,18 @@ header h1 small{display:block;font-weight:400;font-size:13px;opacity:.75}
     <div id="carte"></div>
     <div class="etat cache" id="etat"></div>
     <div class="vide cache" id="vide">Aucun PDV pour ces filtres.</div>
+  </div>
+</div>
+
+<div class="panneau cache" id="panneau" role="dialog" aria-label="Équipe des prévendeurs">
+  <div class="feuille">
+    <h2>Équipe des prévendeurs <button class="fermer" id="fermerEquipe" type="button">Fermer</button></h2>
+    <div class="ajout">
+      <input id="nouveauNom" placeholder="Nom du prévendeur" autocomplete="off" aria-label="Nom du prévendeur">
+      <button id="ajouter" type="button">+ Ajouter</button>
+    </div>
+    <p class="info" id="infoEquipe" role="status"></p>
+    <div id="listeEquipe"></div>
   </div>
 </div>
 
@@ -197,6 +230,55 @@ function actualiser() {
 }
 $('actualiser').onclick = actualiser;
 setInterval(actualiser, 5 * 60 * 1000);
+
+
+/* ---- Équipe ---- */
+function infoEquipe(t, ko) { var p = $('infoEquipe'); p.textContent = t || ''; p.className = 'info' + (t ? (ko ? ' ko' : ' ok') : ''); }
+function afficherEquipe(liste) {
+  if (!liste || !liste.length) { $('listeEquipe').innerHTML = '<p>Aucun prévendeur. Ajoutez le premier ci-dessus.</p>'; return; }
+  liste.sort(function (a, b) { return (b.actif - a.actif) || a.nom.localeCompare(b.nom); });
+  $('listeEquipe').innerHTML = liste.map(function (p) {
+    var d = ' data-ligne="' + p.ligne + '" data-nom="' + esc(p.nom) + '"';
+    return '<div class="prev' + (p.actif ? '' : ' off') + '"><div class="ligne1"><b>' + esc(p.nom) + '</b>' +
+      '<span class="code">' + esc(p.code) + '</span><span class="statutp">' + (p.actif ? '● Actif' : '○ Désactivé') + ' · ' + p.pdv + ' PDV</span></div>' +
+      '<div class="boutons">' + (p.actif
+        ? '<button data-op="desactiver"' + d + '>Désactiver</button><button data-op="nouveauCode"' + d + '>Nouveau code</button>'
+        : '<button data-op="reactiver"' + d + '>Réactiver</button>') +
+      '<button class="rouge" data-op="supprimer"' + d + '>Supprimer</button></div></div>';
+  }).join('');
+}
+function chargerEquipe() {
+  infoEquipe('Chargement…');
+  appel({ action: 'equipe', code: code }).then(function (r) {
+    if (r.ok) { afficherEquipe(r.equipe); infoEquipe(''); } else infoEquipe(r.message || 'Erreur.', true);
+  }).catch(function () { infoEquipe('Pas de connexion internet.', true); });
+}
+$('btnEquipe').onclick = function () { $('panneau').classList.remove('cache'); chargerEquipe(); $('nouveauNom').focus(); };
+$('fermerEquipe').onclick = function () { $('panneau').classList.add('cache'); actualiser(); };
+$('panneau').addEventListener('click', function (e) { if (e.target === this) $('fermerEquipe').click(); });
+$('ajouter').onclick = function () {
+  var nom = $('nouveauNom').value.trim();
+  if (nom.length < 2) { infoEquipe('Entrez le nom du prévendeur.', true); return; }
+  this.disabled = true; infoEquipe('Ajout en cours…');
+  appel({ action: 'ajouterPrev', code: code, nom: nom }).then(function (r) {
+    if (r.equipe) afficherEquipe(r.equipe);
+    infoEquipe(r.message, !r.ok); if (r.ok) $('nouveauNom').value = '';
+  }).catch(function () { infoEquipe('Pas de connexion internet.', true); })
+    .finally(function () { $('ajouter').disabled = false; });
+};
+$('nouveauNom').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('ajouter').click(); });
+$('listeEquipe').addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-op]'); if (!b) return;
+  var op = b.dataset.op, nom = b.dataset.nom;
+  var q = { desactiver: 'Désactiver ' + nom + ' ? Son code ne fonctionnera plus.',
+    nouveauCode: 'Donner un nouveau code à ' + nom + ' ? L\u2019ancien code ne fonctionnera plus.',
+    supprimer: 'Supprimer ' + nom + ' de l\u2019équipe ? Ses PDV restent enregistrés. Cette action est définitive.' }[op];
+  if (q && !confirm(q)) return;
+  infoEquipe('Enregistrement…');
+  appel({ action: 'modifierPrev', code: code, ligne: Number(b.dataset.ligne), nom: nom, op: op }).then(function (r) {
+    if (r.equipe) afficherEquipe(r.equipe); infoEquipe(r.message, !r.ok);
+  }).catch(function () { infoEquipe('Pas de connexion internet.', true); });
+});
 
 try { var c0 = localStorage.getItem('codeAdmin'); if (c0) { $('code').value = c0; $('valider').click(); } } catch (e) {}
 </script>
