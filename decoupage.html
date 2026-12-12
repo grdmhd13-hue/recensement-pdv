@@ -191,7 +191,7 @@ var REGIONS = [
 var ORDRE_EXPORT = ['Est', 'Ouest', 'Sud', 'Centre'];
 var LIBRE = '#8795A1';
 var JOURS = ['Samedi', 'Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi'];
-var AJOUTS = ['Région', 'Prévendeur', 'Jour de passage', 'Ordre de visite'];
+var AJOUTS = ['Région découpage', 'Prévendeur', 'Jour de passage', 'Ordre de visite'];
 var CLE = 'decoupagePDV';
 
 var $ = function (id) { return document.getElementById(id); };
@@ -293,7 +293,7 @@ var CHAMPS = [
   { cle: 'nom', titre: 'Nom du PDV', re: /(^| )(nom|raison|enseigne|magasin|pdv|client|commerce|designation)( |$)/ },
   { cle: 'tel', titre: 'Téléphone', re: /(tel|phone|mobile|portable|numero|contact)/ },
   { cle: 'wilaya', titre: 'Wilaya', re: /wilaya/ },
-  { cle: 'commune', titre: 'Commune', re: /(commune|ville|localite|city)/ },
+  { cle: 'commune', titre: 'Commune', re: /(commune|ville|localite|city|daira)/ },
   { cle: 'lat', titre: 'Latitude', re: /^(lat|latitude)( |$)/ },
   { cle: 'lng', titre: 'Longitude', re: /^(lng|lon|long|longitude)( |$)/ },
   { cle: 'gps', titre: 'GPS (une colonne)', re: /(gps|coord|position|google maps|lien|localisation|maps)/ }
@@ -335,7 +335,7 @@ $('colsOk').onclick = function () {
   CHAMPS.forEach(function (x) { var v = $('col_' + x.cle).value; if (v !== '') c[x.cle] = Number(v); });
   if (!((c.lat != null && c.lng != null) || c.gps != null)) { $('colsErreur').textContent = 'Choisissez les colonnes du GPS : Latitude et Longitude, ou une colonne GPS.'; return; }
   var imp = importEnCours, ent = imp.entetes;
-  var iReg = ent.indexOf('Région'), iPrev = ent.indexOf('Prévendeur'), iJour = ent.indexOf('Jour de passage'), iOrd = ent.indexOf('Ordre de visite');
+  var iReg = ent.indexOf('Région découpage'), iPrev = ent.indexOf('Prévendeur'), iJour = ent.indexOf('Jour de passage'), iOrd = ent.indexOf('Ordre de visite');
   var gardes = [], rejet = 0;
   imp.lignes.forEach(function (v) {
     var g = (c.lat != null && c.lng != null) ? corriger(nombre(v[c.lat]), nombre(v[c.lng])) : null;
@@ -643,7 +643,7 @@ $('btnExporter').onclick = function () {
   var libre = etat.pts.filter(function (p) { return !p.reg; }).length;
   if (libre && !confirm(pluriel(libre, 'point') + ' sans région ne seront pas dans le fichier. Exporter quand même ?')) return;
   var lienPresent = etat.entetes.some(function (h) { return /maps|lien/i.test(h); });
-  var tete = ['Prévendeur', 'Jour de passage', 'Ordre de visite'].concat(etat.entetes).concat(lienPresent ? [] : ['Lien Google Maps']).concat(['Région']);
+  var tete = ['Prévendeur', 'Jour de passage', 'Ordre de visite'].concat(etat.entetes).concat(lienPresent ? [] : ['Lien Google Maps']).concat(['Région découpage']);
   var wb = XLSX.utils.book_new();
   ORDRE_EXPORT.forEach(function (r) {
     var pts = etat.pts.filter(function (p) { return p.reg === r; }).sort(function (a, b) {
