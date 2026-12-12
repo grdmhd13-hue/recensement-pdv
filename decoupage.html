@@ -495,7 +495,7 @@ function installerLasso() {
   var el = carte.getContainer(), trace = null, ligne = null;
   el.addEventListener('pointerdown', function (e) {
     if (!mode || e.button > 0 || e.target.closest('.leaflet-control')) return;
-    e.preventDefault(); el.setPointerCapture(e.pointerId);
+    e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (x) {}
     trace = [carte.mouseEventToLatLng(e)];
     ligne = L.polyline(trace, { color: mode.type === 'region' ? couleurRegion(mode.valeur) : '#102A43', weight: 3, dashArray: '6 6', interactive: false }).addTo(carte);
   });
@@ -568,15 +568,17 @@ function distance(a, b) {
   var x = (b.lng - a.lng) * Math.cos((a.lat + b.lat) * Math.PI / 360), y = b.lat - a.lat;
   return x * x + y * y;
 }
-function repartir(nom) {
-  var N = Math.max(5, Math.min(200, parseInt($('parJour').value, 10) || 40));
-  $('parJour').value = N;
-  var ids = []; etat.pts.forEach(function (p, i) { if (p.prev === nom) ids.push(i); });
-  if (!ids.length) return;
-  var nbJours = Math.ceil(ids.length / N);
-  if (nbJours > 6 && !confirm(nom + ' a ' + ids.length + ' points : avec ' + N + ' points par jour, il faut ' + nbJours + ' jours, donc plus d’une semaine. Continuer ?')) return;
-  memoriser(ids);
-  /* départ : le point le plus éloigné du centre du secteur */
+function couper(ids, k) {
+  if (k <= 1) return [ids];
+  var minLa = Infinity, maxLa = -Infinity, minLo = Infinity, maxLo = -Infinity;
+  ids.forEach(function (i) { var p = etat.pts[i]; minLa = Math.min(minLa, p.lat); maxLa = Math.max(maxLa, p.lat); minLo = Math.min(minLo, p.lng); maxLo = Math.max(maxLo, p.lng); });
+  var axe = (maxLo - minLo) * Math.cos((minLa + maxLa) * Math.PI / 360) > (maxLa - minLa) ? 'lng' : 'lat';
+  var tri = ids.slice().sort(function (a, b) { return etat.pts[a][axe] - etat.pts[b][axe]; });
+  var k1 = Math.floor(k / 2), n1 = Math.round(tri.length * k1 / k);
+  return couper(tri.slice(0, n1), k1).concat(couper(tri.slice(n1), k - k1));
+}
+function tournee(ids) {
+  if (ids.length < 3) return ids.slice();
   var cx = 0, cy = 0; ids.forEach(function (i) { cx += etat.pts[i].lat; cy += etat.pts[i].lng; });
   var centre = { lat: cx / ids.length, lng: cy / ids.length };
   var reste = ids.slice(), dep = 0, dmax = -1;
@@ -587,9 +589,21 @@ function repartir(nom) {
     for (var k = 0; k < reste.length; k++) { var d = distance(der, etat.pts[reste[k]]); if (d < bd) { bd = d; best = k; } }
     tour.push(reste.splice(best, 1)[0]);
   }
-  /* paquets équilibrés : même nombre de points chaque jour, au plus N */
-  var taille = Math.ceil(tour.length / nbJours);
-  tour.forEach(function (i, k) { var p = etat.pts[i]; p.jour = Math.floor(k / taille); p.ordre = k % taille + 1; });
+  return tour;
+}
+function repartir(nom) {
+  var N = Math.max(5, Math.min(200, parseInt($('parJour').value, 10) || 40));
+  $('parJour').value = N;
+  var ids = []; etat.pts.forEach(function (p, i) { if (p.prev === nom) ids.push(i); });
+  if (!ids.length) return;
+  var nbJours = Math.ceil(ids.length / N);
+  if (nbJours > 6 && !confirm(nom + ' a ' + ids.length + ' points : avec ' + N + ' points par jour, il faut ' + nbJours + ' jours, donc plus d’une semaine. Continuer ?')) return;
+  memoriser(ids);
+  /* Découpage du secteur en zones compactes de taille égale (coupes successives sur l'axe le plus long),
+     puis tournée du plus proche voisin dans chaque zone pour l'ordre de visite */
+  couper(ids, nbJours).forEach(function (zone, j) {
+    tournee(zone).forEach(function (i, k) { var p = etat.pts[i]; p.jour = j; p.ordre = k + 1; });
+  });
   appliquerFiltre(); majCompteurs(); sauver();
   toast(nom + ' : ' + ids.length + ' points répartis sur ' + nbJours + ' jour' + (nbJours > 1 ? 's' : '') + '.');
 }
