@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102A43">
+<title>Découpage des PDV — Provit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--encre:#102A43;--lessive:#0B8F9C;--lessive-f:#086F79;--javel:#EAF6F5;--citron:#F2C14E;--rouge:#C8372D;--trait:#C9DCDD;--doux:#4A6175;
+  --ouest:#D62828;--sud:#E9B10A;--centre:#1E9E5A;--est:#1F6FD6;--libre:#8795A1}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:15px/1.4 "Atkinson Hyperlegible",system-ui,sans-serif;color:var(--encre);background:var(--javel)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--citron);outline-offset:2px}
+.cache{display:none!important}
+
+.connexion{max-width:420px;margin:12vh auto 0;padding:0 18px;display:flex;flex-direction:column;gap:16px}
+.connexion h2{font-size:28px;line-height:1.1}
+.connexion p{color:var(--doux)}
+.connexion input{height:64px;text-align:center;font-size:30px;letter-spacing:10px;border:2px solid var(--trait);border-radius:14px;background:#fff}
+.gros{min-height:52px;border:0;border-radius:12px;font-weight:700;font-size:17px;background:var(--lessive);color:#fff;cursor:pointer;padding:0 18px}
+.gros:disabled{opacity:.5;cursor:default}
+.erreur{color:var(--rouge);font-weight:700;min-height:1.4em}
+
+#app{display:grid;grid-template-columns:380px 1fr;height:100vh}
+aside{background:#fff;border-right:1px solid var(--trait);overflow:auto;display:flex;flex-direction:column}
+.tete{background:var(--encre);color:#fff;padding:14px 16px}
+.tete h1{font-size:19px}
+.tete small{display:block;opacity:.75;font-size:13px;margin-top:2px}
+.tete .liens{display:flex;gap:14px;margin-top:8px;flex-wrap:wrap}
+.lien{background:none;border:0;color:#fff;text-decoration:underline;opacity:.9;cursor:pointer;padding:0}
+section.bloc{padding:14px 16px;border-bottom:1px solid var(--trait)}
+section.bloc h2{font-size:16px;margin-bottom:8px;display:flex;align-items:baseline;gap:8px}
+section.bloc h2 .n{font-weight:400;color:var(--doux);font-size:14px}
+.aide{color:var(--doux);font-size:13.5px;margin-bottom:10px}
+
+.regions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.reg{display:flex;align-items:center;gap:10px;min-height:54px;border:2px solid var(--trait);border-radius:12px;background:#fff;padding:6px 12px;cursor:pointer;text-align:left}
+.reg i{width:16px;height:16px;border-radius:50%;flex:none;box-shadow:0 0 0 2px #fff,0 0 0 3px rgba(0,0,0,.15)}
+.reg b{display:block;font-size:15px}
+.reg span{font-size:13px;color:var(--doux)}
+.reg.actif{border-color:var(--encre);background:var(--javel);box-shadow:inset 0 0 0 1px var(--encre)}
+.ligneOutils{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.btn{min-height:40px;border-radius:10px;border:2px solid var(--lessive);background:#fff;color:var(--lessive-f);font-weight:700;padding:0 12px;cursor:pointer}
+.btn.actif{background:var(--encre);border-color:var(--encre);color:#fff}
+.btn.rouge{border-color:var(--rouge);color:var(--rouge)}
+.btn:disabled{opacity:.45;cursor:default}
+.libre{font-size:14px;margin-top:8px}
+
+.ajoutPrev{display:flex;gap:8px}
+.ajoutPrev input{flex:1;min-width:0;min-height:42px;padding:8px 10px;border:2px solid var(--trait);border-radius:10px}
+.parJour{display:flex;align-items:center;gap:8px;margin:10px 0 4px;font-size:14px}
+.parJour input{width:70px;min-height:38px;padding:4px 8px;border:2px solid var(--trait);border-radius:10px;text-align:center}
+.prev{border:2px solid var(--trait);border-radius:12px;padding:10px 12px;margin-top:8px}
+.prev.choisi{border-color:var(--encre)}
+.prev .l1{display:flex;align-items:baseline;gap:8px}
+.prev .l1 b{font-size:15.5px;flex:1}
+.prev .l1 span{font-size:13px;color:var(--doux)}
+.jours{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 8px;font-size:13px;margin-top:6px;color:var(--doux)}
+.jours div b{color:var(--encre)}
+.prev .boutons{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.prev .boutons .btn{min-height:36px;font-size:13.5px;padding:0 10px}
+
+.filtre{display:flex;gap:8px;flex-wrap:wrap}
+.filtre select{min-height:40px;padding:4px 8px;border:2px solid var(--trait);border-radius:10px;background:#fff;flex:1;min-width:140px}
+
+main{position:relative;min-height:0}
+#carte{position:absolute;inset:0}
+#carte.lasso{cursor:crosshair;touch-action:none}
+.bandeau{position:absolute;z-index:600;left:50%;top:12px;transform:translateX(-50%);background:var(--encre);color:#fff;padding:8px 10px 8px 14px;border-radius:12px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 12px rgba(16,42,67,.3);max-width:calc(100% - 24px)}
+.bandeau i{width:14px;height:14px;border-radius:50%;flex:none;box-shadow:0 0 0 2px #fff}
+.bandeau button{border:0;border-radius:8px;background:#fff;color:var(--encre);font-weight:700;padding:6px 10px;cursor:pointer}
+.toast{position:absolute;z-index:700;left:50%;bottom:22px;transform:translateX(-50%);background:var(--encre);color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;max-width:calc(100% - 24px);text-align:center}
+.vide{position:absolute;z-index:500;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;padding:22px 24px;border-radius:16px;box-shadow:0 2px 16px rgba(16,42,67,.2);text-align:center;max-width:380px}
+.vide h3{font-size:20px;margin-bottom:6px}
+.vide p{color:var(--doux);margin-bottom:14px}
+
+.modal{position:fixed;inset:0;z-index:1000;background:rgba(16,42,67,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal .boite{background:#fff;border-radius:16px;width:min(520px,100%);max-height:90vh;overflow:auto;padding:20px}
+.modal h2{font-size:21px;margin-bottom:4px}
+.champ{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center;margin-top:8px}
+.champ select{min-height:40px;border:2px solid var(--trait);border-radius:10px;padding:4px 8px;background:#fff}
+.modal .pied{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+
+.fiche h3{font-size:16px;margin-bottom:4px}
+.fiche p{margin:2px 0;font-size:13.5px}
+.fiche label{display:block;font-size:12.5px;color:var(--doux);margin-top:6px}
+.fiche select,.fiche input{width:100%;min-height:34px;border:2px solid var(--trait);border-radius:8px;padding:2px 6px;background:#fff}
+.fiche .ok{margin-top:8px;width:100%;min-height:36px;border:0;border-radius:8px;background:var(--lessive);color:#fff;font-weight:700;cursor:pointer}
+.fiche a{color:var(--lessive-f);font-weight:700}
+
+@media(max-width:820px){
+  #app{grid-template-columns:1fr;grid-template-rows:minmax(0,46vh) 1fr}
+  aside{border-right:0;border-bottom:1px solid var(--trait)}
+}
+</style>
+</head>
+<body>
+
+<section id="ecranCode" class="connexion">
+  <h2>Découpage des points de vente</h2>
+  <p>Réservé au responsable. Entrez le code administrateur à 6 chiffres.</p>
+  <input id="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="Code administrateur">
+  <p class="erreur" id="msgCode" role="alert"></p>
+  <button class="gros" id="valider" type="button">Ouvrir l'outil</button>
+</section>
+
+<div id="app" class="cache">
+  <aside>
+    <div class="tete">
+      <h1>Découpage des PDV</h1>
+      <small id="source">Aucun fichier importé</small>
+      <div class="liens">
+        <button class="lien" id="btnImporter" type="button">Importer un fichier</button>
+        <button class="lien" id="btnExporter" type="button">Exporter en Excel</button>
+        <button class="lien" id="btnQuitter" type="button">Quitter</button>
+      </div>
+      <input type="file" id="fichier" accept=".xlsx,.xls,.csv" class="cache">
+    </div>
+
+    <section class="bloc">
+      <h2>1. Régions <span class="n" id="nTotal"></span></h2>
+      <p class="aide">Choisissez une région, puis entourez les points sur la carte en maintenant le clic.</p>
+      <div class="regions" id="regions"></div>
+      <div class="ligneOutils">
+        <button class="btn" id="btnGomme" type="button">Retirer de la région</button>
+        <button class="btn" id="btnAnnuler" type="button" disabled>Annuler</button>
+      </div>
+      <p class="libre" id="nLibre"></p>
+    </section>
+
+    <section class="bloc">
+      <h2>2. Secteurs et jours de passage</h2>
+      <p class="aide">Écrivez le nom du prévendeur, puis entourez son secteur. « Répartir en jours » range ses points du samedi au jeudi, en regroupant les points proches.</p>
+      <div class="ajoutPrev">
+        <input id="nomPrev" placeholder="Nom du prévendeur" autocomplete="off" aria-label="Nom du prévendeur">
+        <button class="btn" id="btnSecteur" type="button">Entourer son secteur</button>
+      </div>
+      <div class="parJour"><label for="parJour">Points par jour</label><input id="parJour" type="number" min="5" max="200" value="40"></div>
+      <div id="listePrev"></div>
+    </section>
+
+    <section class="bloc">
+      <h2>3. Affichage</h2>
+      <div class="filtre">
+        <select id="fPrev" aria-label="Afficher le prévendeur"></select>
+        <select id="fJour" aria-label="Afficher le jour"></select>
+      </div>
+    </section>
+  </aside>
+
+  <main>
+    <div id="carte"></div>
+    <div class="bandeau cache" id="bandeau"><i id="bandeauPoint"></i><span id="bandeauTexte"></span><button id="bandeauFin" type="button">Terminer</button></div>
+    <div class="vide" id="vide">
+      <h3>Importez vos points de vente</h3>
+      <p>Fichier Excel ou CSV, avec le nom, le téléphone et la position GPS de chaque point.</p>
+      <button class="gros" id="btnImporter2" type="button">Importer un fichier</button>
+    </div>
+    <div class="toast cache" id="toast" role="status"></div>
+  </main>
+</div>
+
+<div class="modal cache" id="modalCols" role="dialog" aria-label="Colonnes du fichier">
+  <div class="boite">
+    <h2>Colonnes du fichier</h2>
+    <p class="aide" id="colsInfo"></p>
+    <div id="colsChamps"></div>
+    <p class="erreur" id="colsErreur"></p>
+    <div class="pied">
+      <button class="btn" id="colsAnnuler" type="button">Annuler</button>
+      <button class="gros" id="colsOk" type="button">Afficher sur la carte</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+var API_URL = 'https://script.google.com/macros/s/AKfycbzc-3C-mgjZCP0d97QsrQsk8ObZudlqoIWxwcjWoN-rjeH_q56VMsG_i0Pls2WKw6fG/exec';
+var REGIONS = [
+  { nom: 'Ouest', couleur: '#D62828' },
+  { nom: 'Sud', couleur: '#E9B10A' },
+  { nom: 'Centre', couleur: '#1E9E5A' },
+  { nom: 'Est', couleur: '#1F6FD6' }
+];
+var ORDRE_EXPORT = ['Est', 'Ouest', 'Sud', 'Centre'];
+var LIBRE = '#8795A1';
+var JOURS = ['Samedi', 'Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi'];
+var AJOUTS = ['Région', 'Prévendeur', 'Jour de passage', 'Ordre de visite'];
+var CLE = 'decoupagePDV';
+
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function couleurRegion(r) { for (var i = 0; i < REGIONS.length; i++) if (REGIONS[i].nom === r) return REGIONS[i].couleur; return LIBRE; }
+function nomJour(j) { if (j < 0) return ''; return JOURS[j % 6] + (j >= 6 ? ' (semaine ' + (Math.floor(j / 6) + 1) + ')' : ''); }
+
+/* ---------- État ---------- */
+var etat = { fichier: '', entetes: [], cols: {}, pts: [] };
+/* point : { lat, lng, v: [valeurs d'origine], reg, prev, jour, ordre } */
+var carte, calque, marqueurs = [], historique = [];
+var mode = null; /* { type: 'region'|'gomme'|'secteur', valeur } */
+
+/* ---------- Connexion (code administrateur) ---------- */
+function appel(d) {
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(d) }).then(function (r) { return r.json(); });
+}
+$('valider').onclick = function () {
+  var c = $('code').value.trim();
+  if (!/^\d{6}$/.test(c)) { $('msgCode').textContent = 'Le code administrateur contient 6 chiffres.'; return; }
+  $('valider').disabled = true; $('valider').textContent = 'Vérification…';
+  appel({ action: 'equipe', code: c }).then(function (r) {
+    if (r.ok) { try { localStorage.setItem('codeAdmin', c); } catch (e) {} ouvrir(); }
+    else { $('msgCode').textContent = 'Code administrateur incorrect.'; try { localStorage.removeItem('codeAdmin'); } catch (e) {} }
+  }).catch(function () { $('msgCode').textContent = 'Pas de connexion internet. Réessayez.'; })
+    .finally(function () { $('valider').disabled = false; $('valider').textContent = 'Ouvrir l’outil'; });
+};
+$('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('valider').click(); });
+$('btnQuitter').onclick = function () { try { localStorage.removeItem('codeAdmin'); } catch (e) {} location.reload(); };
+
+function ouvrir() {
+  $('ecranCode').classList.add('cache'); $('app').classList.remove('cache');
+  carte = L.map('carte', { preferCanvas: true }).setView([36.6, 3.2], 8);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(carte);
+  calque = L.layerGroup().addTo(carte);
+  installerLasso();
+  dessinerRegions();
+  charger();
+}
+
+/* ---------- Sauvegarde dans le navigateur ---------- */
+var minuterie = null;
+function sauver() {
+  clearTimeout(minuterie);
+  minuterie = setTimeout(function () {
+    try {
+      localStorage.setItem(CLE, JSON.stringify({ fichier: etat.fichier, entetes: etat.entetes, cols: etat.cols,
+        pts: etat.pts.map(function (p) { return [p.lat, p.lng, p.v, p.reg, p.prev, p.jour, p.ordre]; }) }));
+    } catch (e) { toast('Sauvegarde automatique impossible (fichier trop grand). Pensez à exporter en Excel.'); }
+  }, 600);
+}
+function charger() {
+  try {
+    var s = JSON.parse(localStorage.getItem(CLE) || 'null');
+    if (s && s.pts && s.pts.length) {
+      etat = { fichier: s.fichier, entetes: s.entetes, cols: s.cols,
+        pts: s.pts.map(function (a) { return { lat: a[0], lng: a[1], v: a[2], reg: a[3] || '', prev: a[4] || '', jour: a[5] == null ? -1 : a[5], ordre: a[6] || 0 }; }) };
+      afficherTout(true);
+      toast('Travail précédent rechargé : ' + etat.pts.length + ' points.');
+    }
+  } catch (e) {}
+}
+
+/* ---------- Import ---------- */
+$('btnImporter').onclick = $('btnImporter2').onclick = function () {
+  if (etat.pts.length && !confirm('Importer un nouveau fichier remplace les points actuels et leur découpage. Continuer ?')) return;
+  $('fichier').value = ''; $('fichier').click();
+};
+$('fichier').onchange = function () {
+  var f = this.files[0]; if (!f) return;
+  toast('Lecture du fichier…');
+  var lecteur = new FileReader();
+  lecteur.onload = function (e) {
+    try {
+      var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+      var entetes = [], index = {}, lignes = [];
+      wb.SheetNames.forEach(function (n) {
+        var t = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: false });
+        if (!t.length) return;
+        var h = t[0].map(function (x) { return String(x).trim(); });
+        h.forEach(function (x) { if (x && !(x in index)) { index[x] = entetes.length; entetes.push(x); } });
+        for (var i = 1; i < t.length; i++) {
+          if (!t[i].some(function (x) { return String(x).trim() !== ''; })) continue;
+          var v = new Array(entetes.length).fill('');
+          h.forEach(function (x, k) { if (x) v[index[x]] = String(t[i][k] == null ? '' : t[i][k]).trim(); });
+          lignes.push(v);
+        }
+      });
+      lignes.forEach(function (v) { while (v.length < entetes.length) v.push(''); });
+      if (!lignes.length) { toast('Le fichier est vide.'); return; }
+      ouvrirColonnes(f.name, entetes, lignes);
+    } catch (err) { toast('Impossible de lire ce fichier. Utilisez un fichier Excel (.xlsx) ou CSV.'); }
+  };
+  lecteur.readAsArrayBuffer(f);
+};
+
+function norm(s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+var CHAMPS = [
+  { cle: 'nom', titre: 'Nom du PDV', re: /(^| )(nom|raison|enseigne|magasin|pdv|client|commerce|designation)( |$)/ },
+  { cle: 'tel', titre: 'Téléphone', re: /(tel|phone|mobile|portable|numero|contact)/ },
+  { cle: 'wilaya', titre: 'Wilaya', re: /wilaya/ },
+  { cle: 'commune', titre: 'Commune', re: /(commune|ville|localite|city)/ },
+  { cle: 'lat', titre: 'Latitude', re: /^(lat|latitude)( |$)/ },
+  { cle: 'lng', titre: 'Longitude', re: /^(lng|lon|long|longitude)( |$)/ },
+  { cle: 'gps', titre: 'GPS (une colonne)', re: /(gps|coord|position|google maps|lien|localisation|maps)/ }
+];
+var importEnCours = null;
+function ouvrirColonnes(nomFichier, entetes, lignes) {
+  importEnCours = { fichier: nomFichier, entetes: entetes, lignes: lignes };
+  var n = entetes.map(norm), pris = {};
+  var choix = {};
+  CHAMPS.forEach(function (c) {
+    for (var i = 0; i < n.length; i++) if (!pris[i] && c.re.test(n[i]) && AJOUTS.indexOf(entetes[i]) < 0) { choix[c.cle] = i; pris[i] = true; break; }
+  });
+  if (choix.lat != null && choix.lng != null) delete choix.gps;
+  $('colsInfo').textContent = lignes.length + ' lignes trouvées dans « ' + nomFichier + ' ». Vérifiez que chaque information correspond à la bonne colonne. Pour le GPS, choisissez soit Latitude et Longitude, soit une seule colonne GPS.';
+  $('colsChamps').innerHTML = CHAMPS.map(function (c) {
+    return '<div class="champ"><label for="col_' + c.cle + '">' + c.titre + '</label><select id="col_' + c.cle + '"><option value="">— aucune —</option>' +
+      entetes.map(function (h, i) { return '<option value="' + i + '"' + (choix[c.cle] === i ? ' selected' : '') + '>' + esc(h) + '</option>'; }).join('') + '</select></div>';
+  }).join('');
+  $('colsErreur').textContent = '';
+  $('modalCols').classList.remove('cache');
+}
+$('colsAnnuler').onclick = function () { $('modalCols').classList.add('cache'); importEnCours = null; };
+
+function nombre(x) { var n = parseFloat(String(x).replace(',', '.').trim()); return isFinite(n) ? n : NaN; }
+function lireGps(s) {
+  s = String(s || '');
+  var m = s.match(/(-?\d{1,2}\.\d+)\s*[,; ]\s*(-?\d{1,3}\.\d+)/) || s.match(/(-?\d{1,2},\d+)\s*[; ]\s*(-?\d{1,3},\d+)/);
+  return m ? [nombre(m[1]), nombre(m[2])] : [NaN, NaN];
+}
+function corriger(lat, lng) {
+  if (!isFinite(lat) || !isFinite(lng)) return null;
+  if (lat >= -9 && lat <= 12 && lng >= 18 && lng <= 38) { var t = lat; lat = lng; lng = t; }
+  if (lat < 18 || lat > 38 || lng < -9 || lng > 12.5) return null;
+  return [lat, lng];
+}
+
+$('colsOk').onclick = function () {
+  var c = {};
+  CHAMPS.forEach(function (x) { var v = $('col_' + x.cle).value; if (v !== '') c[x.cle] = Number(v); });
+  if (!((c.lat != null && c.lng != null) || c.gps != null)) { $('colsErreur').textContent = 'Choisissez les colonnes du GPS : Latitude et Longitude, ou une colonne GPS.'; return; }
+  var imp = importEnCours, ent = imp.entetes;
+  var iReg = ent.indexOf('Région'), iPrev = ent.indexOf('Prévendeur'), iJour = ent.indexOf('Jour de passage'), iOrd = ent.indexOf('Ordre de visite');
+  var gardes = [], rejet = 0;
+  imp.lignes.forEach(function (v) {
+    var g = (c.lat != null && c.lng != null) ? corriger(nombre(v[c.lat]), nombre(v[c.lng])) : null;
+    if (!g && c.gps != null) { var a = lireGps(v[c.gps]); g = corriger(a[0], a[1]); }
+    if (!g) { rejet++; return; }
+    var reg = iReg >= 0 ? String(v[iReg]).trim() : '';
+    if (!REGIONS.some(function (r) { return r.nom === reg; })) reg = '';
+    var jour = -1;
+    if (iJour >= 0 && v[iJour]) {
+      var jj = String(v[iJour]).trim(), base = JOURS.indexOf(jj.split(' ')[0]), sem = jj.match(/semaine (\d+)/);
+      if (base >= 0) jour = base + (sem ? (Number(sem[1]) - 1) * 6 : 0);
+    }
+    gardes.push({ lat: g[0], lng: g[1], v: v, reg: reg, prev: iPrev >= 0 ? String(v[iPrev]).trim() : '', jour: jour, ordre: iOrd >= 0 ? Number(v[iOrd]) || 0 : 0 });
+  });
+  if (!gardes.length) { $('colsErreur').textContent = 'Aucune position GPS valide en Algérie dans ces colonnes. Vérifiez votre choix.'; return; }
+  /* On retire les colonnes ajoutées par l'outil : elles seront recréées à l'export */
+  var garder = ent.map(function (h, i) { return AJOUTS.indexOf(h) < 0 ? i : -1; }).filter(function (i) { return i >= 0; });
+  var map = {}; garder.forEach(function (i, k) { map[i] = k; });
+  var cols = {}; Object.keys(c).forEach(function (k) { if (map[c[k]] != null) cols[k] = map[c[k]]; });
+  etat = { fichier: imp.fichier, entetes: garder.map(function (i) { return ent[i]; }), cols: cols,
+    pts: gardes.map(function (p) { p.v = garder.map(function (i) { return p.v[i]; }); return p; }) };
+  historique = []; $('btnAnnuler').disabled = true;
+  $('modalCols').classList.add('cache'); importEnCours = null;
+  afficherTout(true); sauver();
+  toast(gardes.length + ' points affichés' + (rejet ? ' — ' + rejet + ' lignes sans GPS valide ignorées.' : '.'));
+};
+
+/* ---------- Carte ---------- */
+function champ(p, cle) { var i = etat.cols[cle]; return i == null ? '' : p.v[i]; }
+function afficherTout(cadrer) {
+  calque.clearLayers(); marqueurs = [];
+  $('vide').classList.toggle('cache', etat.pts.length > 0);
+  $('source').textContent = etat.pts.length ? etat.fichier + ' — ' + etat.pts.length + ' points' : 'Aucun fichier importé';
+  etat.pts.forEach(function (p, i) {
+    var m = L.circleMarker([p.lat, p.lng], { radius: 5, weight: 1, color: '#fff', fillColor: couleurRegion(p.reg), fillOpacity: .95 });
+    m.on('click', function () { if (!mode) ouvrirFiche(i); });
+    marqueurs.push(m);
+  });
+  appliquerFiltre();
+  if (cadrer && etat.pts.length) carte.fitBounds(L.latLngBounds(etat.pts.map(function (p) { return [p.lat, p.lng]; })), { padding: [20, 20] });
+  majCompteurs();
+}
+function visible(p) {
+  var fp = $('fPrev').value, fj = $('fJour').value;
+  if (fp === '__libre') { if (p.prev) return false; }
+  else if (fp && p.prev !== fp) return false;
+  if (fj !== '' && String(p.jour) !== fj) return false;
+  return true;
+}
+function appliquerFiltre() {
+  etat.pts.forEach(function (p, i) {
+    var m = marqueurs[i], doit = visible(p), y = calque.hasLayer(m);
+    if (doit && !y) calque.addLayer(m); else if (!doit && y) calque.removeLayer(m);
+  });
+}
+function recolorer(ids) { ids.forEach(function (i) { marqueurs[i].setStyle({ fillColor: couleurRegion(etat.pts[i].reg) }); }); }
+
+/* ---------- Compteurs et listes ---------- */
+function dessinerRegions() {
+  $('regions').innerHTML = REGIONS.map(function (r) {
+    return '<button class="reg" type="button" data-reg="' + r.nom + '"><i style="background:' + r.couleur + '"></i><div><b>' + r.nom + '</b><span id="n_' + r.nom + '">0 point</span></div></button>';
+  }).join('');
+}
+function pluriel(n, mot) { return n.toLocaleString('fr-FR') + ' ' + mot + (n > 1 ? 's' : ''); }
+function majCompteurs() {
+  var n = {}, libre = 0;
+  etat.pts.forEach(function (p) { if (p.reg) n[p.reg] = (n[p.reg] || 0) + 1; else libre++; });
+  REGIONS.forEach(function (r) { $('n_' + r.nom).textContent = pluriel(n[r.nom] || 0, 'point'); });
+  $('nTotal').textContent = etat.pts.length ? pluriel(etat.pts.length, 'point') : '';
+  $('nLibre').innerHTML = etat.pts.length ? '<b>' + pluriel(libre, 'point') + '</b> sans région' : '';
+  majPrev();
+}
+function listePrev() {
+  var s = {}; etat.pts.forEach(function (p) { if (p.prev) s[p.prev] = true; });
+  return Object.keys(s).sort(function (a, b) { return a.localeCompare(b, 'fr'); });
+}
+function majPrev() {
+  var noms = listePrev();
+  $('listePrev').innerHTML = noms.map(function (nom) {
+    var pts = etat.pts.filter(function (p) { return p.prev === nom; });
+    var regs = {}, jours = {}, maxJ = -1;
+    pts.forEach(function (p) { if (p.reg) regs[p.reg] = (regs[p.reg] || 0) + 1; if (p.jour >= 0) { jours[p.jour] = (jours[p.jour] || 0) + 1; maxJ = Math.max(maxJ, p.jour); } });
+    var reg = Object.keys(regs).sort(function (a, b) { return regs[b] - regs[a]; }).join(', ') || 'sans région';
+    var detail = '';
+    if (maxJ >= 0) {
+      detail = '<div class="jours">';
+      for (var j = 0; j <= Math.max(5, maxJ); j++) detail += '<div>' + esc(nomJour(j)) + ' : <b>' + (jours[j] || 0) + '</b></div>';
+      detail += '</div>';
+    }
+    return '<div class="prev' + ($('fPrev').value === nom ? ' choisi' : '') + '"><div class="l1"><b>' + esc(nom) + '</b><span>' + pluriel(pts.length, 'point') + ' · ' + esc(reg) + '</span></div>' + detail +
+      '<div class="boutons"><button class="btn" type="button" data-act="jours" data-nom="' + esc(nom) + '">Répartir en jours</button>' +
+      '<button class="btn" type="button" data-act="voir" data-nom="' + esc(nom) + '">Voir</button>' +
+      '<button class="btn" type="button" data-act="ajouter" data-nom="' + esc(nom) + '">Agrandir le secteur</button>' +
+      '<button class="btn rouge" type="button" data-act="suppr" data-nom="' + esc(nom) + '">Retirer</button></div></div>';
+  }).join('');
+  var fp = $('fPrev').value, fj = $('fJour').value;
+  $('fPrev').innerHTML = '<option value="">Tous les prévendeurs</option><option value="__libre">Points sans prévendeur</option>' +
+    noms.map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
+  $('fPrev').value = noms.indexOf(fp) >= 0 || fp === '__libre' ? fp : '';
+  var maxJour = 5; etat.pts.forEach(function (p) { if (p.jour > maxJour) maxJour = p.jour; });
+  var o = '<option value="">Tous les jours</option>';
+  for (var j = 0; j <= maxJour; j++) o += '<option value="' + j + '">' + esc(nomJour(j)) + '</option>';
+  $('fJour').innerHTML = o; $('fJour').value = fj;
+}
+$('fPrev').onchange = $('fJour').onchange = function () { appliquerFiltre(); majPrev(); };
+
+/* ---------- Historique (Annuler) ---------- */
+function memoriser(ids) {
+  historique.push(ids.map(function (i) { var p = etat.pts[i]; return [i, p.reg, p.prev, p.jour, p.ordre]; }));
+  if (historique.length > 30) historique.shift();
+  $('btnAnnuler').disabled = false;
+}
+$('btnAnnuler').onclick = function () {
+  var h = historique.pop(); if (!h) return;
+  h.forEach(function (a) { var p = etat.pts[a[0]]; p.reg = a[1]; p.prev = a[2]; p.jour = a[3]; p.ordre = a[4]; });
+  recolorer(h.map(function (a) { return a[0]; }));
+  $('btnAnnuler').disabled = !historique.length;
+  appliquerFiltre(); majCompteurs(); sauver();
+  toast('Dernière action annulée.');
+};
+
+/* ---------- Modes de ramassage ---------- */
+function choisirMode(m) {
+  mode = m;
+  document.querySelectorAll('.reg').forEach(function (b) { b.classList.toggle('actif', !!(m && m.type === 'region' && b.dataset.reg === m.valeur)); });
+  $('btnGomme').classList.toggle('actif', !!(m && m.type === 'gomme'));
+  $('btnSecteur').classList.toggle('actif', !!(m && m.type === 'secteur'));
+  $('carte').classList.toggle('lasso', !!m);
+  if (m) { carte.dragging.disable(); carte.closePopup(); } else carte.dragging.enable();
+  if (!m) { $('bandeau').classList.add('cache'); return; }
+  var txt, coul;
+  if (m.type === 'region') { txt = 'Ramassage ' + m.valeur + ' : entourez les points.'; coul = couleurRegion(m.valeur); }
+  else if (m.type === 'gomme') { txt = 'Entourez les points à retirer de leur région.'; coul = '#fff'; }
+  else { txt = 'Secteur de ' + m.valeur + ' : entourez ses points.'; coul = LIBRE; }
+  $('bandeauPoint').style.background = coul; $('bandeauTexte').textContent = txt;
+  $('bandeau').classList.remove('cache');
+}
+$('regions').addEventListener('click', function (e) {
+  var b = e.target.closest('.reg'); if (!b) return;
+  if (!etat.pts.length) { toast('Importez d’abord un fichier.'); return; }
+  choisirMode(mode && mode.type === 'region' && mode.valeur === b.dataset.reg ? null : { type: 'region', valeur: b.dataset.reg });
+});
+$('btnGomme').onclick = function () { if (!etat.pts.length) return; choisirMode(mode && mode.type === 'gomme' ? null : { type: 'gomme' }); };
+$('btnSecteur').onclick = function () {
+  if (mode && mode.type === 'secteur') { choisirMode(null); return; }
+  var nom = $('nomPrev').value.replace(/\s+/g, ' ').trim();
+  if (!etat.pts.length) { toast('Importez d’abord un fichier.'); return; }
+  if (nom.length < 2) { toast('Écrivez d’abord le nom du prévendeur.'); $('nomPrev').focus(); return; }
+  choisirMode({ type: 'secteur', valeur: nom });
+};
+$('nomPrev').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btnSecteur').click(); });
+$('bandeauFin').onclick = function () { choisirMode(null); };
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && mode) choisirMode(null); });
+
+/* ---------- Lasso ---------- */
+function installerLasso() {
+  var el = carte.getContainer(), trace = null, ligne = null;
+  el.addEventListener('pointerdown', function (e) {
+    if (!mode || e.button > 0 || e.target.closest('.leaflet-control')) return;
+    e.preventDefault(); el.setPointerCapture(e.pointerId);
+    trace = [carte.mouseEventToLatLng(e)];
+    ligne = L.polyline(trace, { color: mode.type === 'region' ? couleurRegion(mode.valeur) : '#102A43', weight: 3, dashArray: '6 6', interactive: false }).addTo(carte);
+  });
+  el.addEventListener('pointermove', function (e) {
+    if (!trace) return;
+    trace.push(carte.mouseEventToLatLng(e)); ligne.setLatLngs(trace);
+  });
+  function fin() {
+    if (!trace) return;
+    var poly = trace; trace = null;
+    setTimeout(function () { carte.removeLayer(ligne); }, 250);
+    if (poly.length < 4) return;
+    ramasser(poly);
+  }
+  el.addEventListener('pointerup', fin);
+  el.addEventListener('pointercancel', fin);
+}
+function dedans(lat, lng, poly) {
+  var c = false;
+  for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    var yi = poly[i].lat, xi = poly[i].lng, yj = poly[j].lat, xj = poly[j].lng;
+    if (((yi > lat) !== (yj > lat)) && (lng < (xj - xi) * (lat - yi) / (yj - yi) + xi)) c = !c;
+  }
+  return c;
+}
+function ramasser(poly) {
+  var b = L.latLngBounds(poly), ids = [];
+  etat.pts.forEach(function (p, i) {
+    if (visible(p) && b.contains([p.lat, p.lng]) && dedans(p.lat, p.lng, poly)) ids.push(i);
+  });
+  if (!ids.length) { toast('Aucun point dans cette zone.'); return; }
+  memoriser(ids);
+  ids.forEach(function (i) {
+    var p = etat.pts[i];
+    if (mode.type === 'region') p.reg = mode.valeur;
+    else if (mode.type === 'gomme') p.reg = '';
+    else if (p.prev !== mode.valeur) { p.prev = mode.valeur; p.jour = -1; p.ordre = 0; }
+  });
+  recolorer(ids); appliquerFiltre(); majCompteurs(); sauver();
+  var t = mode.type === 'region' ? pluriel(ids.length, 'point') + ' ajoutés à ' + mode.valeur
+    : mode.type === 'gomme' ? pluriel(ids.length, 'point') + ' retirés de leur région'
+    : pluriel(ids.length, 'point') + ' dans le secteur de ' + mode.valeur;
+  toast(t + '.');
+}
+
+/* ---------- Actions sur un prévendeur ---------- */
+$('listePrev').addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-act]'); if (!b) return;
+  var nom = b.dataset.nom, act = b.dataset.act;
+  if (act === 'jours') repartir(nom);
+  else if (act === 'voir') {
+    $('fPrev').value = nom; $('fJour').value = ''; appliquerFiltre(); majPrev();
+    var pts = etat.pts.filter(function (p) { return p.prev === nom; });
+    if (pts.length) carte.fitBounds(L.latLngBounds(pts.map(function (p) { return [p.lat, p.lng]; })), { padding: [40, 40] });
+  }
+  else if (act === 'ajouter') { $('nomPrev').value = nom; choisirMode({ type: 'secteur', valeur: nom }); }
+  else if (act === 'suppr') {
+    if (!confirm('Retirer le secteur de ' + nom + ' ? Ses points restent dans leur région, sans prévendeur ni jour.')) return;
+    var ids = []; etat.pts.forEach(function (p, i) { if (p.prev === nom) ids.push(i); });
+    memoriser(ids);
+    ids.forEach(function (i) { var p = etat.pts[i]; p.prev = ''; p.jour = -1; p.ordre = 0; });
+    if ($('fPrev').value === nom) $('fPrev').value = '';
+    appliquerFiltre(); majCompteurs(); sauver();
+    toast('Secteur de ' + nom + ' retiré.');
+  }
+});
+
+/* Répartition en jours : tournée du plus proche voisin, découpée en paquets de N points consécutifs */
+function distance(a, b) {
+  var x = (b.lng - a.lng) * Math.cos((a.lat + b.lat) * Math.PI / 360), y = b.lat - a.lat;
+  return x * x + y * y;
+}
+function repartir(nom) {
+  var N = Math.max(5, Math.min(200, parseInt($('parJour').value, 10) || 40));
+  $('parJour').value = N;
+  var ids = []; etat.pts.forEach(function (p, i) { if (p.prev === nom) ids.push(i); });
+  if (!ids.length) return;
+  var nbJours = Math.ceil(ids.length / N);
+  if (nbJours > 6 && !confirm(nom + ' a ' + ids.length + ' points : avec ' + N + ' points par jour, il faut ' + nbJours + ' jours, donc plus d’une semaine. Continuer ?')) return;
+  memoriser(ids);
+  /* départ : le point le plus éloigné du centre du secteur */
+  var cx = 0, cy = 0; ids.forEach(function (i) { cx += etat.pts[i].lat; cy += etat.pts[i].lng; });
+  var centre = { lat: cx / ids.length, lng: cy / ids.length };
+  var reste = ids.slice(), dep = 0, dmax = -1;
+  reste.forEach(function (i, k) { var d = distance(centre, etat.pts[i]); if (d > dmax) { dmax = d; dep = k; } });
+  var tour = [reste.splice(dep, 1)[0]];
+  while (reste.length) {
+    var der = etat.pts[tour[tour.length - 1]], best = 0, bd = Infinity;
+    for (var k = 0; k < reste.length; k++) { var d = distance(der, etat.pts[reste[k]]); if (d < bd) { bd = d; best = k; } }
+    tour.push(reste.splice(best, 1)[0]);
+  }
+  /* paquets équilibrés : même nombre de points chaque jour, au plus N */
+  var taille = Math.ceil(tour.length / nbJours);
+  tour.forEach(function (i, k) { var p = etat.pts[i]; p.jour = Math.floor(k / taille); p.ordre = k % taille + 1; });
+  appliquerFiltre(); majCompteurs(); sauver();
+  toast(nom + ' : ' + ids.length + ' points répartis sur ' + nbJours + ' jour' + (nbJours > 1 ? 's' : '') + '.');
+}
+
+/* ---------- Fiche d'un point (correction à la main) ---------- */
+function ouvrirFiche(i) {
+  var p = etat.pts[i], noms = listePrev();
+  var maxJ = 5; etat.pts.forEach(function (q) { if (q.prev === p.prev && q.jour > maxJ) maxJ = q.jour; });
+  var html = '<div class="fiche"><h3>' + esc(champ(p, 'nom') || 'Point de vente') + '</h3>' +
+    (champ(p, 'tel') ? '<p>Tél. ' + esc(champ(p, 'tel')) + '</p>' : '') +
+    ((champ(p, 'commune') || champ(p, 'wilaya')) ? '<p>' + esc([champ(p, 'commune'), champ(p, 'wilaya')].filter(Boolean).join(', ')) + '</p>' : '') +
+    '<p><a href="https://www.google.com/maps?q=' + p.lat + ',' + p.lng + '" target="_blank" rel="noopener">Ouvrir dans Google Maps</a></p>' +
+    '<label for="fReg">Région</label><select id="fReg"><option value="">Sans région</option>' +
+    REGIONS.map(function (r) { return '<option' + (p.reg === r.nom ? ' selected' : '') + '>' + r.nom + '</option>'; }).join('') + '</select>' +
+    '<label for="fPv">Prévendeur</label><input id="fPv" list="lPv" value="' + esc(p.prev) + '"><datalist id="lPv">' + noms.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
+    '<label for="fJr">Jour de passage</label><select id="fJr"><option value="-1">—</option>';
+  for (var j = 0; j <= maxJ; j++) html += '<option value="' + j + '"' + (p.jour === j ? ' selected' : '') + '>' + esc(nomJour(j)) + '</option>';
+  html += '</select><button class="ok" id="fOk" type="button">Enregistrer</button></div>';
+  L.popup({ maxWidth: 260 }).setLatLng([p.lat, p.lng]).setContent(html).openOn(carte);
+  $('fOk').onclick = function () {
+    memoriser([i]);
+    var pv = $('fPv').value.replace(/\s+/g, ' ').trim(), jr = Number($('fJr').value);
+    if (pv !== p.prev) { p.prev = pv; if (!pv) jr = -1; }
+    if (jr !== p.jour) {
+      var max = 0; etat.pts.forEach(function (q) { if (q.prev === p.prev && q.jour === jr && q.ordre > max) max = q.ordre; });
+      p.jour = jr; p.ordre = jr >= 0 ? max + 1 : 0;
+    }
+    p.reg = $('fReg').value;
+    recolorer([i]); carte.closePopup(); appliquerFiltre(); majCompteurs(); sauver();
+    toast('Point modifié.');
+  };
+}
+
+/* ---------- Export Excel : un fichier, 4 feuilles ---------- */
+$('btnExporter').onclick = function () {
+  if (!etat.pts.length) { toast('Importez d’abord un fichier.'); return; }
+  var libre = etat.pts.filter(function (p) { return !p.reg; }).length;
+  if (libre && !confirm(pluriel(libre, 'point') + ' sans région ne seront pas dans le fichier. Exporter quand même ?')) return;
+  var lienPresent = etat.entetes.some(function (h) { return /maps|lien/i.test(h); });
+  var tete = ['Prévendeur', 'Jour de passage', 'Ordre de visite'].concat(etat.entetes).concat(lienPresent ? [] : ['Lien Google Maps']).concat(['Région']);
+  var wb = XLSX.utils.book_new();
+  ORDRE_EXPORT.forEach(function (r) {
+    var pts = etat.pts.filter(function (p) { return p.reg === r; }).sort(function (a, b) {
+      return (a.prev || '￿').localeCompare(b.prev || '￿', 'fr') || ((a.jour < 0 ? 999 : a.jour) - (b.jour < 0 ? 999 : b.jour)) || (a.ordre - b.ordre);
+    });
+    var lignes = [tete].concat(pts.map(function (p) {
+      return [p.prev, nomJour(p.jour), p.jour >= 0 ? p.ordre : ''].concat(p.v)
+        .concat(lienPresent ? [] : ['https://www.google.com/maps?q=' + p.lat + ',' + p.lng]).concat([r]);
+    }));
+    var ws = XLSX.utils.aoa_to_sheet(lignes);
+    ws['!cols'] = tete.map(function (h, k) { return { wch: k < 3 ? 16 : Math.min(40, Math.max(12, h.length + 2)) }; });
+    ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(lignes.length - 1, 1), c: tete.length - 1 } }) };
+    XLSX.utils.book_append_sheet(wb, ws, r);
+  });
+  var d = new Date(), date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  XLSX.writeFile(wb, 'Decoupage_PDV_' + date + '.xlsx');
+  toast('Fichier Excel exporté.');
+};
+
+/* ---------- Messages ---------- */
+var minToast = null;
+function toast(t) {
+  $('toast').textContent = t; $('toast').classList.remove('cache');
+  clearTimeout(minToast); minToast = setTimeout(function () { $('toast').classList.add('cache'); }, 3800);
+}
+
+/* Connexion automatique si le code est déjà enregistré sur cet appareil */
+try { var c0 = localStorage.getItem('codeAdmin'); if (c0) { $('code').value = c0; $('valider').click(); } } catch (e) {}
+</script>
+</body>
+</html>
